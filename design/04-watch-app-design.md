@@ -52,7 +52,7 @@ The handler does only integer work, a few dozen operations per sample. The docs 
 `10·log10(x) = 3.0103·log2(x)`. `log2` is computed as the position of the highest set bit (CLZ) plus a 64-entry Q12 table of the fractional part, with linear interpolation. The error is below 0.01 dB, well inside the 0.1 dB output resolution. This avoids both libm and floating point.
 
 ### 3.3 Smoothing (display): exponential, "Fast" time weighting
-- EMA **on power**, not on dB, per frame: `α = 1 − e^(−20 ms / 125 ms) ≈ 0.148` (Q16: 9 699).
+- EMA **on power**, not on dB, per frame: `α = 1 − e^(−20 ms / 125 ms) ≈ 0.148` (Q16: 9 690).
 - The display value is read every 6th frame, about 8.3 times per second, which meets "~8×/s".
 - Smoothing power instead of dB matches how sound level meters work: loud transients are not underweighted.
 

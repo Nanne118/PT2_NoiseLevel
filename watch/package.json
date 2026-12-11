@@ -1,0 +1,48 @@
+{
+  "name": "noise_pt2",
+  "author": "Nanne118",
+  "version": "1.0.0",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Noise",
+    "uuid": "4f73ee5b-0f05-400a-9426-d441cfb43a85",
+    "sdkVersion": "3",
+    "enableMultiJS": false,
+    "targetPlatforms": ["emery"],
+    "watchapp": {
+      "watchface": false
+    },
+    "usesPermissions": ["WatchMicrophone"],
+    "messageKeys": {
+      "DB_X10": 1,
+      "PEAK_X10": 2,
+      "TS": 3,
+      "THRESHOLD_X10": 10,
+      "CAL_OFFSET_X10": 11,
+      "ALERT_ENABLED": 12,
+      "ALERT_MINUTES": 13
+    },
+    "companionApp": {
+      "android": {
+        "apps": [
+          {
+            "package": "io.github.nanne118.noise_android",
+            "url": "https://github.com/Nanne118/PT2_NoiseLevel"
+          }
+        ]
+      }
+    },
+    "resources": {
+      "media": [
+        {
+          "type": "bitmap",
+          "name": "MENU_ICON",
+          "file": "images/menu_icon.png",
+          "menuIcon": true
+        }
+      ]
+    }
+  }
+}
