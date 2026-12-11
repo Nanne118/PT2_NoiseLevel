@@ -1,0 +1,4 @@
+watch/build/
+watch/test/test_runner
+watch/.lock-waf*
+watch/node_modules/

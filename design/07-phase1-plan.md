@@ -64,3 +64,24 @@ Decision 3 adds R1 (watch), R2, R4 and R5 to Phase 1: four windows, `history`, `
 
 ## 7. Still open
 Nothing is blocking. Ready to start coding Phase 1 when approved.
+
+## 8. Phase 1 status (2026-12-11, end of session)
+Code is in `watch/` and builds with SDK 4.44 for emery (no compiler warnings, 21 KB RAM of 128 KB). Host unit tests: 53 checks pass.
+
+Verified on the emery emulator:
+- Levels correct: tone at 25 % → 105 dB, 5 % → 91.0 dB (expected 104.9 / 91.0); silence → 20 dB floor.
+- OK/Loud card, bar, peak marker, threshold tick, Peak in the mic accessory strip.
+- UP Info, DOWN history (10 min / 1 min), SELECT action menu, Limit 80/85/custom, long-press reset peak.
+- Mic keeps running while sub-windows and the action menu are open.
+- Phone → watch settings (keys 10/11/12) applied and persisted; out-of-range offset ignored; "Uncalibrated" label disappears.
+- Permission revoked → "Mic not allowed" screen; grant + SELECT → running again.
+- Vibration alert fires once when the 3-min average reaches the limit.
+- DataLogging session created with tag 0xDB01, byte array, 6-byte items.
+
+Not verified / open:
+- DataLogging content: `pebble data-logging download` reports "no data" on the emulator, so the bytes are verified in Phase 3 with the phone receiver. (`data-logging list` also crashes in pebble-tool 5.3.0 on a UUID format bug.)
+- Focus loss by a notification: no way to trigger it in the emulator. Test on the real watch.
+- Info screen text runs under the Listening strip (cosmetic). Check on the real watch.
+- Alert semantics: it fires when the 3-min **energy average** reaches the limit, which can be after ~30–40 s of very loud sound. Card text changed to "3-min average over limit". Decide whether you want "continuously loud for 3 min" instead.
+- Real-watch checks from 05 §3 (sensitivity, permission flow in the Core app, battery, real notifications).
+- `companionApp.url` in package.json points at github.com/Nanne118/PT2_NoiseLevel. Change it if that is not the public repo URL.
