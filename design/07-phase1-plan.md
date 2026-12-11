@@ -81,7 +81,11 @@ Verified on the emery emulator:
 Not verified / open:
 - DataLogging content: `pebble data-logging download` reports "no data" on the emulator, so the bytes are verified in Phase 3 with the phone receiver. (`data-logging list` also crashes in pebble-tool 5.3.0 on a UUID format bug.)
 - Focus loss by a notification: no way to trigger it in the emulator. Test on the real watch.
-- Info screen text runs under the Listening strip (cosmetic). Check on the real watch.
+- Info screen: now clipped to the area above the Listening strip and resized when the window appears. The first page is correct on the emulator; on later pages the emulator still drew text in the strip even though the layer frames are right (logged). Check on the real watch.
 - Alert semantics: it fires when the 3-min **energy average** reaches the limit, which can be after ~30–40 s of very loud sound. Card text changed to "3-min average over limit". Decide whether you want "continuously loud for 3 min" instead.
 - Real-watch checks from 05 §3 (sensitivity, permission flow in the Core app, battery, real notifications).
 - `companionApp.url` in package.json points at github.com/Nanne118/PT2_NoiseLevel. Change it if that is not the public repo URL.
+
+### Follow-up (2026-12-12, branch phase1-watch)
+- Memory: heap stays constant (1428 B) over 5 rounds of opening and closing every screen and changing the limit, so nothing grows during use. The 952 B the firmware reports as "still allocated" at exit are SDK allocations (AppMessage buffers about 536 B, which have no free call, plus window and service bookkeeping). They are reclaimed when the app exits and do not grow.
+- `watch/test/emu_smoke.sh`: repeatable emulator test. It covers tone levels (25 % → 104.9 dB, 5 % → 91.0 dB), the calibration offset from the phone, an out-of-range offset being ignored, and permission deny → grant → retry. It also saves screenshots of every screen to `watch/test/out/`. Result: 5/5 pass.

@@ -15,5 +15,6 @@ make -C watch/test                       # unit tests for the level maths (gcc)
 cd watch && pebble build                 # -> watch/build/watch.pbw
 pebble install --emulator emery          # emulator
 pebble emu-mic --emulator emery --tone 1000 --volume 25   # feed a test tone
+bash watch/test/emu_smoke.sh             # automated emulator checks + screenshots
 pebble install --phone <phone-ip>        # real watch, via the Pebble app's developer connection
 ```
