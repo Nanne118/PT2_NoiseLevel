@@ -6,6 +6,7 @@
 #define MARGIN 8
 
 static Window *s_window;
+static Layer *s_clip;  // clips the scroll layer to the text area
 static ScrollLayer *s_scroll;
 static TextLayer *s_text;
 static char s_buf[900];
@@ -45,23 +46,34 @@ static void prv_compose(void) {
            (int)lc_div_round(s->threshold_x10, 10), cal);
 }
 
-static void prv_load(Window *window) {
-  Layer *root = window_get_root_layer(window);
+// Area for the text: the unobstructed area, minus the Listening indicator's strip while the mic
+// runs (the strip stays obstructed after the bar shrinks; see layer_get_mic_accessory_bounds).
+static GRect prv_text_area(Layer *root) {
   GRect bounds = layer_get_unobstructed_bounds(root);
 #if defined(PBL_MICROPHONE) && !defined(PBL_SDK_FROZEN)
-  // While the mic runs, keep the text above the Listening indicator's strip.
-  // The accessory area is not known yet while the window loads, so fall back to the
-  // documented strip height (~38 px on emery).
   GRect acc;
-  if (layer_get_mic_accessory_bounds(root, &acc) && acc.origin.y > 0 &&
-      acc.origin.y < bounds.origin.y + bounds.size.h) {
+  const bool has_acc = layer_get_mic_accessory_bounds(root, &acc);
+  if (has_acc && acc.size.h > 0 && acc.origin.y < bounds.origin.y + bounds.size.h) {
     bounds.size.h = acc.origin.y - bounds.origin.y;
-  } else if (mic_capture_is_active() && bounds.size.h == layer_get_bounds(root).size.h) {
-    bounds.size.h -= 38;
   }
 #endif
+  return bounds;
+}
+
+static void prv_apply_area(Window *window) {
+  const GRect area = prv_text_area(window_get_root_layer(window));
+  layer_set_frame(s_clip, area);
+  layer_set_frame(scroll_layer_get_layer(s_scroll), GRect(0, 0, area.size.w, area.size.h));
+}
+
+static void prv_load(Window *window) {
+  Layer *root = window_get_root_layer(window);
+  const GRect bounds = layer_get_bounds(root);
   window_set_background_color(window, GColorBlack);
 
+  s_clip = layer_create(bounds);
+  layer_set_clips(s_clip, true);
+  layer_add_child(root, s_clip);
   s_scroll = scroll_layer_create(bounds);
   scroll_layer_set_click_config_onto_window(s_scroll, window);
   scroll_layer_set_shadow_hidden(s_scroll, true);
@@ -77,12 +89,19 @@ static void prv_load(Window *window) {
   text_layer_set_size(s_text, GSize(text_frame.size.w, content.h + 8));
   scroll_layer_set_content_size(s_scroll, GSize(bounds.size.w, content.h + 20));
   scroll_layer_add_child(s_scroll, text_layer_get_layer(s_text));
-  layer_add_child(root, scroll_layer_get_layer(s_scroll));
+  layer_add_child(s_clip, scroll_layer_get_layer(s_scroll));
+  prv_apply_area(window);
+}
+
+// The accessory area is only known once the window is on screen.
+static void prv_appear(Window *window) {
+  prv_apply_area(window);
 }
 
 static void prv_unload(Window *window) {
   text_layer_destroy(s_text);
   scroll_layer_destroy(s_scroll);
+  layer_destroy(s_clip);
   window_destroy(s_window);
   s_window = NULL;
 }
@@ -94,6 +113,7 @@ void info_window_push(void) {
   s_window = window_create();
   window_set_window_handlers(s_window, (WindowHandlers){
     .load = prv_load,
+    .appear = prv_appear,
     .unload = prv_unload,
   });
   window_stack_push(s_window, true);

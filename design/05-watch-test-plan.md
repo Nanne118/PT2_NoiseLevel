@@ -24,7 +24,7 @@ For `history.c`:
 | Coverage below 150 of 180 s | rolling level invalid → no alert |
 | Alert fire / re-arm | fires once at or above the threshold, re-arms only below threshold − 3 dB |
 
-## 2. Emulator (`pebble build`, `pebble install --emulator emery`, pebble-tool ≥ 5.1.0)
+## 2. Emulator (automated part: `bash watch/test/emu_smoke.sh`; `pebble build`, `pebble install --emulator emery`, pebble-tool ≥ 5.1.0)
 
 | Check | How |
 |---|---|
