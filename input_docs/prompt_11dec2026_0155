@@ -1,0 +1,49 @@
+You're helping me build a decibel meter for my Pebble Time 2 (PT2, platform `emery`) plus an Android companion app. Work in phases and stop for my review after each phase. Start by reading the current Pebble docs at developer.repebble.com (Microphone API, Microphone guide, DataLogging, AppMessage, PebbleKit Android) and check every API name below against them. If the docs disagree with this prompt, follow the docs and tell me.
+
+## Reference information
+- Base this app on the Apple Watch Noise Level app
+- Various information and layout images can be found in the input_docs folder
+
+## Repo layout
+Monorepo `pt2-decibel-meter/`:
+- `watch/`: Pebble C watchapp (Pebble SDK, target `emery`; mic needs SDK 4.44+ / firmware 4.44.3+)
+- `android/`: Kotlin + Jetpack Compose app
+- `docs/protocol.md`: the shared watch↔phone protocol (single source of truth)
+- README with build/install steps for both
+
+## Shared protocol (put in docs/protocol.md)
+- AppMessage keys (live data, watch→phone): DB_X10 (int, dB×10), PEAK_X10 (int), TS (uint32 unix time)
+- AppMessage keys (settings, phone→watch): THRESHOLD_X10 (int), CAL_OFFSET_X10 (int)
+- DataLogging tag 0xDB01, item = packed struct { uint32 timestamp; int16 db_x10; } (6 bytes), one per second
+- Watch persists THRESHOLD and CAL_OFFSET with persist_* storage
+
+## Watch app (watch/)
+- Capture with mic_capture_start (MicCaptureHandlers: data + stopped). Data comes as 16 kHz mono int16, 320 samples (20 ms) per callback, valid only inside the callback.
+- Per frame: RMS → dBFS = 20*log10(rms/32768), clamp silence (floor at -100 dBFS). Display dB = dBFS + calibration offset (default 120, labelled "uncalibrated" until the user sets one).
+- Smoothed display value updates ~8×/s (exponential smoothing); 1-second energy average (average the power, not the dB values) for logging; peak hold with reset on SELECT.
+- UI: big dB number, horizontal bar meter, peak marker, color change above threshold. Respect the system "Listening" banner: use layer_get_mic_accessory_bounds / unobstructed area.
+- Each 1 s value → DataLogging (survives disconnects) and, if connected, an AppMessage for live view. Handle outbox failures quietly.
+- Mic is foreground-only and stops on focus loss (e.g. notifications): in the stopped handler, restart capture when the app regains focus (app_focus_service).
+- Handle start errors (ErrPermissionDenied, ErrUnavailable, ErrBusy) with a clear on-screen message.
+- Keep it battery-aware: no extra timers when not needed.
+
+## Android app (android/)
+- Kotlin, Jetpack Compose, Material 3, minSdk 29, latest targetSdk. Keep architecture simple: ViewModels + repository, no DI framework unless needed.
+- Watch link: PebbleKit Android 2 (check its current GitHub docs and confirm it works with the current Core "Pebble" Android app; if not, report back before building around it). Receive live AppMessages (ack every message) and DataLogging batches; send threshold/calibration settings to the watch.
+- Phone measuring: foreground service with foregroundServiceType="microphone" (Android 14+: start it only while the app is visible). AudioRecord at 48 kHz mono, prefer AudioSource.UNPROCESSED if supported (avoid AGC), else VOICE_RECOGNITION. Apply an A-weighting IIR filter (biquad cascade), compute 1-second Leq in dBA, store it. Persistent notification shows the current level.
+- Permissions: RECORD_AUDIO, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MICROPHONE, POST_NOTIFICATIONS, with proper runtime-permission UX.
+- Storage: Room, table samples(timestamp INTEGER, source TEXT 'watch'|'phone', db_x10 INTEGER), indexed on (source, timestamp). Nightly WorkManager job rolls samples older than 7 days into per-minute averages (separate table).
+- Screens:
+  1. Live: current watch + phone level, big numbers, small rolling 60 s chart.
+  2. History: day/week views, watch and phone as two lines (Vico chart library), horizontal threshold lines.
+  3. Settings: user thresholds, per-source calibration offset (with a "calibrate against reference meter" flow), logging on/off.
+- Thresholds & dose: reference line at 85 dBA plus user thresholds. Daily noise dose per NIOSH (85 dBA / 8 h, 3 dB exchange rate: allowed time T = 8h / 2^((L-85)/3), dose = Σ t/T), shown as %. Notification when the user threshold is exceeded for a configurable duration.
+- Label watch values as approximate (uncalibrated, not A-weighted) in the UI.
+
+## Phases (stop after each for review)
+1. Watch app only: working meter + logging, buildable with the Pebble SDK, tested on the emulator as far as possible (tell me what needs a real watch).
+2. Android app without watch link: phone measuring service, Room, history graphs, thresholds, dose.
+3. Watch↔phone link: PebbleKit Android 2, live view, DataLogging import, settings sync.
+4. Polish: calibration flow, data rollup, README, screenshots.
+
+Before writing code for phase 1, give me a short plan with file list and any doc discrepancies you found.
