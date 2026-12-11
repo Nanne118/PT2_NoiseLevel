@@ -10,7 +10,7 @@ typedef struct {
   MicError error;
   int error_code;
   bool has_level;
-  int32_t level_x10;      // calibrated, Fast-smoothed
+  int32_t level_x10;      // calibrated, Slow-smoothed (1 s)
   bool has_peak;
   int32_t peak_x10;       // calibrated
   int32_t threshold_x10;

@@ -79,7 +79,7 @@ static void test_silence(void) {
   feed(&lc, 0, 1000, 2.5, &phase, &last, &n);
   CHECK(n >= 1, "silence: seconds emitted %d", n);
   CHECK(last.sec_dbfs_x10 == LC_DB_FLOOR_X10, "silence -> -100 dBFS, got %d", last.sec_dbfs_x10);
-  CHECK(lc.fast_dbfs_x10 == LC_DB_FLOOR_X10, "silence fast -> floor, got %d", lc.fast_dbfs_x10);
+  CHECK(lc.smooth_dbfs_x10 == LC_DB_FLOOR_X10, "silence smooth -> floor, got %d", lc.smooth_dbfs_x10);
 }
 
 static void test_sine_levels(void) {
@@ -94,8 +94,8 @@ static void test_sine_levels(void) {
     double expect = levels[i] * 10.0;
     CHECK(abs(last.sec_dbfs_x10 - (int)lrint(expect)) <= 1, "sine %.1f dBFS: Leq got %d",
           levels[i], last.sec_dbfs_x10);
-    CHECK(abs(lc.fast_dbfs_x10 - (int)lrint(expect)) <= 2, "sine %.1f dBFS: fast got %d",
-          levels[i], lc.fast_dbfs_x10);
+    CHECK(abs(lc.smooth_dbfs_x10 - (int)lrint(expect)) <= 2, "sine %.1f dBFS: smooth got %d",
+          levels[i], lc.smooth_dbfs_x10);
   }
 }
 
@@ -118,8 +118,8 @@ static void test_energy_average(void) {
         got.sec_dbfs_x10);
 }
 
-static void test_fast_step(void) {
-  // Step from silence to -20 dBFS: Fast power should reach ~63 % after ~125 ms (6-7 frames)
+static void test_slow_step(void) {
+  // Step from silence to -20 dBFS: Slow power should reach ~63 % after ~1 s (49-51 frames)
   LevelCalc lc;
   lc_init(&lc);
   int16_t quiet[FRAME], loud[FRAME];
@@ -129,7 +129,7 @@ static void test_fast_step(void) {
   for (int f = 0; f < 50; f++) lc_process(&lc, quiet, FRAME, 1, &r);
   uint64_t target = 0;
   int frames_to_63 = -1;
-  for (int f = 1; f <= 40; f++) {
+  for (int f = 1; f <= 100; f++) {
     make_sine(loud, FRAME, amp_for_dbfs(-20.0), 1000.0, &phase);
     lc_process(&lc, loud, FRAME, 1, &r);
     if (f == 1) {
@@ -138,9 +138,9 @@ static void test_fast_step(void) {
       for (int i = 0; i < FRAME; i++) s += (uint64_t)((int32_t)loud[i] * loud[i]);
       target = (s << 8) / FRAME;
     }
-    if (frames_to_63 < 0 && lc.fast_q8 >= (uint64_t)(0.632 * (double)target)) frames_to_63 = f;
+    if (frames_to_63 < 0 && lc.smooth_q8 >= (uint64_t)(0.632 * (double)target)) frames_to_63 = f;
   }
-  CHECK(frames_to_63 >= 6 && frames_to_63 <= 7, "Fast 63 %% after %d frames (expect 6-7)",
+  CHECK(frames_to_63 >= 49 && frames_to_63 <= 51, "Slow 63 %% after %d frames (expect 49-51)",
         frames_to_63);
 }
 
@@ -149,8 +149,8 @@ static void test_peak(void) {
   lc_init(&lc);
   int phase = 0;
   feed(&lc, amp_for_dbfs(-10.0), 100, 1.0, &phase, NULL, NULL);
-  // Fast weighting decays ~35 dB/s, so give it 2 s to settle at -40
-  feed(&lc, amp_for_dbfs(-40.0), 101, 2.0, &phase, NULL, NULL);
+  // Slow weighting decays ~4.3 dB/s, so give it 12 s to settle at -40
+  feed(&lc, amp_for_dbfs(-40.0), 101, 12.0, &phase, NULL, NULL);
   CHECK(abs(lc.peak_dbfs_x10 - (-100)) <= 2, "peak holds -10 dBFS, got %d", lc.peak_dbfs_x10);
   lc_reset_peak(&lc);
   CHECK(abs(lc.peak_dbfs_x10 - (-400)) <= 2, "peak reset -> current -40, got %d",
@@ -177,7 +177,45 @@ static void test_coverage(void) {
   for (int f = 0; f < 30; f++) lc_process(&lc, buf, FRAME, 800, &r);
   lc_flush(&lc, &r);
   CHECK(r.second_ready && r.sec_ts == 800, "flush of 60 %% second emitted");
-  CHECK(!lc.fast_valid, "flush restarts Fast smoothing");
+  CHECK(!lc.smooth_valid && !lc.hp_valid, "flush restarts smoothing and filter");
+}
+
+// Steady-state level of a sine at `freq` through the filter (1-s Leq of the 3rd second)
+static int32_t sine_leq_at(double freq, double dbfs) {
+  LevelCalc lc;
+  lc_init(&lc);
+  int16_t buf[FRAME];
+  int phase = 0;
+  LcResult r, last = {0};
+  for (int s = 0; s < 4; s++) {
+    for (int f = 0; f < 50; f++) {
+      make_sine(buf, FRAME, amp_for_dbfs(dbfs), freq, &phase);
+      lc_process(&lc, buf, FRAME, 300 + s, &r);
+      if (r.second_ready) last = r;
+    }
+  }
+  return last.sec_dbfs_x10;
+}
+
+static void test_highpass(void) {
+  // Expected attenuation of the 150 Hz 2nd-order Butterworth high-pass
+  const int32_t l1k = sine_leq_at(1000.0, -20.0);
+  const int32_t l100 = sine_leq_at(100.0, -20.0);
+  const int32_t l50 = sine_leq_at(50.0, -20.0);
+  const int32_t l20 = sine_leq_at(20.0, -20.0);
+  CHECK(abs(l1k - (-200)) <= 2, "HP: 1 kHz passes (-20.0), got %d", l1k);
+  CHECK(abs(l100 - (-278)) <= 5, "HP: 100 Hz -7.8 dB (-27.8), got %d", l100);
+  CHECK(abs(l50 - (-391)) <= 5, "HP: 50 Hz -19.1 dB (-39.1), got %d", l50);
+  CHECK(l20 < -500, "HP: 20 Hz rumble strongly cut, got %d", l20);
+  // A constant DC offset (no sound) must read as silence
+  LevelCalc lc;
+  lc_init(&lc);
+  int16_t dc[FRAME];
+  for (int i = 0; i < FRAME; i++) dc[i] = 3000;
+  LcResult r;
+  for (int f = 0; f < 60; f++) lc_process(&lc, dc, FRAME, 400 + f / 50, &r);
+  CHECK(lc.smooth_dbfs_x10 <= LC_DB_FLOOR_X10 + 50, "HP: DC offset reads as silence, got %d",
+        lc.smooth_dbfs_x10);
 }
 
 static void test_calibration_offset(void) {
@@ -258,7 +296,8 @@ int main(void) {
   test_silence();
   test_sine_levels();
   test_energy_average();
-  test_fast_step();
+  test_slow_step();
+  test_highpass();
   test_peak();
   test_coverage();
   test_calibration_offset();

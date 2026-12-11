@@ -44,14 +44,14 @@ Sub-screens are windows inside the app, so the app keeps focus and the mic keeps
 ### Watch behaviour
 | ID | Feature | Status |
 |----|---------|--------|
-| R9 | Meter response Fast / Slow (125 ms / 1 s) | Later |
+| R9 | Meter response Fast / Slow (125 ms / 1 s) option | Later. Default is Slow since 2026-12-11 (Fast fluttered on the real watch) |
 | R10 | Pause logging (meter keeps running) | Later |
 | R11 | Keep backlight on | Later |
 | R19 | **Event markers**: mark "now" from the action menu (e.g. concert start), logged and shown on the phone chart | Later |
 | R20 | **App Glance** in the watch launcher: last level and OK/Loud | Later (API to verify) |
 | R21 | Large-digits / high-contrast display mode | Later |
 | R22 | Support for Pebble 2 Duo (`flint`, B/W) and Round 2 (`gabbro`, round) | Later |
-| R32 | **Approximate A-weighting on the watch**: cheap integer high-pass (low-frequency cut), deliberately conservative (removes less than true A-weighting, so it reads high rather than low) | Later (before R28 on watch) |
+| R32 | **Approximate A-weighting on the watch**: cheap integer high-pass (low-frequency cut), deliberately conservative (removes less than true A-weighting, so it reads high rather than low) | **P1**: 150 Hz 2nd-order high-pass done 2026-12-11 (04 §3.0). A closer A-weighting later, if needed |
 | R33 | **Covered-watch handling** (under a sleeve): action-menu toggle "Under sleeve" adding a fixed positive correction; later maybe auto-detect from high-frequency loss. See §4 | Later |
 
 ### Phone

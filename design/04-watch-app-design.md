@@ -7,7 +7,7 @@ Target: Pebble Time 2, platform `emery`, SDK ≥ 4.44, firmware ≥ 4.44.3. API 
 ```
 watch/src/c/
 ├── main.c          app entry: init/deinit, window, wiring between modules
-├── level_calc.c/h  PURE C (no pebble.h): frame power, integer dB, Fast smoothing, peak, 1 s Leq
+├── level_calc.c/h  PURE C (no pebble.h): high-pass, frame power, integer dB, Slow smoothing, peak, 1 s Leq
 ├── mic_ctl.c/h     mic state machine: start/stop, stopped handler, focus handling, errors
 ├── meter_ui.c/h    drawing: number, bar meter, peak marker, status card, accessory strip, error view
 ├── history.c/h     PURE C: ring of the last 600 1-s levels + 180-s rolling power for the alert
@@ -28,19 +28,26 @@ Dependencies: `main → {mic_ctl, meter_ui, settings, uplink}`, `mic_ctl → lev
 
 ```
 data(samples[320])
-  ├─ sumsq = Σ s²                          (uint64; max 320·2³⁰ ≈ 2³⁸)
-  ├─ fast_power += α·(frame_power − fast_power)        Fast weighting, τ = 125 ms
-  ├─ fast_dbfs_x10 = to_dbfs_x10(fast_power)
-  │    └─ peak_dbfs_x10 = max(peak, fast_dbfs_x10)
+  ├─ y = highpass_150Hz(s)                 (integer biquad, §3.0)
+  ├─ sumsq = Σ y²                          (uint64)
+  ├─ smooth_power += α·(frame_power − smooth_power)    Slow weighting, τ = 1 s
+  ├─ smooth_dbfs_x10 = to_dbfs_x10(smooth_power)
+  │    └─ peak_dbfs_x10 = max(peak, smooth_dbfs_x10)
   ├─ second_agg: if time() ≠ cur_sec → close previous second → emit(ts, leq_dbfs_x10)
   │              emit → uplink (DataLog + AppMessage) · history (ring + 3-min roll) → alert
   │              accumulate sumsq, n
-  └─ every 6th frame (120 ms ≈ 8.3 Hz) → display tick → UI update if a shown value changed
+  └─ every 25th frame (500 ms = 2 Hz) → display tick → UI update if a shown value changed
 ```
 
 The handler does only integer work, a few dozen operations per sample. The docs say slow consumers drop frames, so nothing allocates, logs or draws inside it. Drawing is only `layer_mark_dirty`, and the firmware renders later.
 
 ## 3. Signal processing
+
+### 3.0 High-pass filter (changed 2026-12-11 after the first real-watch test)
+- On the real watch, moving the arm gave very high readings in a quiet room: handling and rubbing noise on the case is mostly below ~100 Hz, and an unweighted meter counts it fully.
+- 2nd-order Butterworth high-pass, 150 Hz, RBJ biquad, direct form I, coefficients Q28, output state with 8 extra fractional bits (without them the rounding error is amplified ~50 dB near DC and masks the cut). Also removes any DC offset.
+- Response vs A-weighting: 20 Hz −35 / A −50 dB · 50 Hz −19 / −30 · 100 Hz −8 / −19 · 150 Hz −3 / −14 · ≥ 500 Hz ≈ 0 / −3…0. It cuts **less than A-weighting at every frequency**, so levels err high (cautious, roadmap R32). Not a full A-weighting; the watch level is still "approximately Z/C-weighted above 150 Hz".
+- Cost: 5 multiply-adds per sample, 80 k/s.
 
 ### 3.1 Frame power and dBFS
 - `frame_power = sumsq / 320`, kept in fixed point (Q8, uint64) so that quiet frames keep their precision.
@@ -51,14 +58,14 @@ The handler does only integer work, a few dozen operations per sample. The docs 
 ### 3.2 Integer log (no libm)
 `10·log10(x) = 3.0103·log2(x)`. `log2` is computed as the position of the highest set bit (CLZ) plus a 64-entry Q12 table of the fractional part, with linear interpolation. The error is below 0.01 dB, well inside the 0.1 dB output resolution. This avoids both libm and floating point.
 
-### 3.3 Smoothing (display): exponential, "Fast" time weighting
-- EMA **on power**, not on dB, per frame: `α = 1 − e^(−20 ms / 125 ms) ≈ 0.148` (Q16: 9 690).
-- The display value is read every 6th frame, about 8.3 times per second, which meets "~8×/s".
+### 3.3 Smoothing (display): exponential, "Slow" time weighting
+- EMA **on power**, not on dB, per frame: `α = 1 − e^(−20 ms / 1 s) ≈ 0.0198` (Q16: 1 298).
+- Changed 2026-12-11 from Fast (τ = 125 ms, ~8 Hz updates): on the real watch the number fluttered too much to read. The display value is now read every 25th frame (2 Hz). Fast/Slow as a user option stays roadmap R9.
 - Smoothing power instead of dB matches how sound level meters work: loud transients are not underweighted.
 
 ### 3.4 Peak hold
-- `peak = max(peak, fast level)`, i.e. Lmax with Fast weighting. A single 20 ms click does not set the peak, which matches how a meter shows "max".
-- "Reset peak" (action menu, or a long press on SELECT) sets the peak back to the current fast level. Peak is kept while the mic is paused, and reset when the app restarts.
+- `peak = max(peak, smoothed level)`, i.e. Lmax with Slow weighting. Short bangs do not set the peak; it shows the loudest sustained level.
+- "Reset peak" (action menu, or a long press on SELECT) sets the peak back to the current smoothed level. Peak is kept while the mic is paused, and reset when the app restarts.
 
 ### 3.5 1-second Leq (logging)
 - Energy average over one **wall-clock second**: `Leq = 10·log10(Σ sumsq / Σ n)`. This averages power, not dB values.
@@ -201,7 +208,7 @@ Large number, UP/DOWN ±1 dB (range 30–130), SELECT saves, BACK cancels. Savin
 ## 7. Battery
 
 - No `app_timer`. Everything is driven by events: mic frames (which run anyway), a minute tick for the clock, button presses, focus changes and the unobstructed area.
-- Redraw only when shown values change, at most 8.3 Hz.
+- Redraw only when shown values change, at most 2 Hz.
 - AppMessage only while connected, one per second, with no retries.
 - The backlight is not forced on.
 - The open question is the mic itself (continuous capture). Measure drain on a real watch (05).

@@ -10,7 +10,8 @@ For `level_calc.c`:
 | Sine at −20 dBFS and −60 dBFS | within ±0.1 dB |
 | Integer log vs `log10` over 1…2³⁸ | max error < 0.05 dB |
 | 1 s Leq, half second at −20 dBFS and half silent | −23.0 dBFS (energy average). An average of dB values would give −60, so this test catches that mistake |
-| Fast smoothing step response | reaches 63 % of a power step after about 125 ms (6–7 frames) |
+| Slow smoothing step response | reaches 63 % of a power step after about 1 s (49–51 frames) |
+| High-pass filter | 1 kHz passes, 100 Hz −7.8 dB, 50 Hz −19.1 dB, 20 Hz < −30 dB, DC offset reads as silence |
 | Peak hold and reset | max retained; reset sets it to the current level |
 | Second boundary, coverage below 50 % | second not emitted |
 | Calibration offset applied on output only | changing the offset moves the output by exactly that amount |

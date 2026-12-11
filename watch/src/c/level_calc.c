@@ -15,6 +15,17 @@ static const uint32_t LOG2_TABLE_Q16[65] = {
   65536,
 };
 
+// 2nd-order Butterworth high-pass, 150 Hz at 16 kHz (RBJ biquad), coefficients Q28.
+// Removes handling/rubbing rumble and DC. Deliberately gentler than A-weighting at every
+// frequency (50 Hz: -19 dB vs A -30 dB; 100 Hz: -8 vs -19; >= 500 Hz: ~0), so levels err high.
+#define HP_SHIFT 28
+#define HP_YFRAC 8
+static const int64_t HP_B0 = 257484135;
+static const int64_t HP_B1 = -514968270;
+static const int64_t HP_B2 = 257484135;
+static const int64_t HP_A1 = -514521304;
+static const int64_t HP_A2 = 246979779;
+
 int32_t lc_div_round(int64_t num, int64_t den) {
   if ((num < 0) != (den < 0)) {
     return (int32_t)((num - den / 2) / den);
@@ -51,7 +62,7 @@ int32_t lc_power_q8_to_dbfs_x10(uint64_t power_q8) {
 
 void lc_init(LevelCalc *lc) {
   memset(lc, 0, sizeof(*lc));
-  lc->fast_dbfs_x10 = LC_DB_FLOOR_X10;
+  lc->smooth_dbfs_x10 = LC_DB_FLOOR_X10;
   lc->peak_dbfs_x10 = LC_DB_FLOOR_X10;
 }
 
@@ -73,25 +84,43 @@ void lc_process(LevelCalc *lc, const int16_t *samples, size_t count, uint32_t no
     return;
   }
 
-  uint64_t sumsq = 0;
-  for (size_t i = 0; i < count; i++) {
-    const int32_t v = samples[i];
-    sumsq += (uint32_t)(v * v); // max 2^30, fits
+  if (!lc->hp_valid) { // start from the first sample: no step transient from a DC offset
+    lc->hp_x1 = lc->hp_x2 = samples[0];
+    lc->hp_y1 = lc->hp_y2 = 0; // Q(HP_YFRAC)
+    lc->hp_valid = true;
   }
+  // Output state y1/y2 keeps HP_YFRAC extra fractional bits: rounding y to whole samples in the
+  // feedback path would be amplified ~50 dB near DC (poles close to z = 1) and mask the cut.
+  uint64_t sumsq = 0;
+  int32_t x1 = lc->hp_x1, x2 = lc->hp_x2, y1 = lc->hp_y1, y2 = lc->hp_y2;
+  for (size_t i = 0; i < count; i++) {
+    const int32_t x = samples[i];
+    const int64_t acc = ((HP_B0 * x + HP_B1 * x1 + HP_B2 * x2) << HP_YFRAC)
+                        - HP_A1 * y1 - HP_A2 * y2;
+    int64_t yq = (acc + ((int64_t)1 << (HP_SHIFT - 1))) >> HP_SHIFT; // Q(HP_YFRAC)
+    const int64_t lim = (int64_t)65535 << HP_YFRAC; // cannot trigger for a stable filter
+    if (yq > lim) yq = lim;
+    if (yq < -lim) yq = -lim;
+    x2 = x1; x1 = x;
+    y2 = y1; y1 = (int32_t)yq;
+    const int64_t y = (yq + (1 << (HP_YFRAC - 1))) >> HP_YFRAC;
+    sumsq += (uint64_t)(y * y);
+  }
+  lc->hp_x1 = x1; lc->hp_x2 = x2; lc->hp_y1 = y1; lc->hp_y2 = y2;
   const uint64_t p = (sumsq << 8) / count;
 
-  // Fast exponential smoothing on power (not on dB)
-  if (!lc->fast_valid) {
-    lc->fast_q8 = p;
-    lc->fast_valid = true;
+  // Slow exponential smoothing on power (not on dB)
+  if (!lc->smooth_valid) {
+    lc->smooth_q8 = p;
+    lc->smooth_valid = true;
   } else {
-    const int64_t d = (int64_t)p - (int64_t)lc->fast_q8;
-    lc->fast_q8 = (uint64_t)((int64_t)lc->fast_q8 + (d * LC_FAST_ALPHA_Q16) / 65536);
+    const int64_t d = (int64_t)p - (int64_t)lc->smooth_q8;
+    lc->smooth_q8 = (uint64_t)((int64_t)lc->smooth_q8 + (d * LC_SMOOTH_ALPHA_Q16) / 65536);
   }
-  lc->fast_dbfs_x10 = lc_power_q8_to_dbfs_x10(lc->fast_q8);
+  lc->smooth_dbfs_x10 = lc_power_q8_to_dbfs_x10(lc->smooth_q8);
 
-  if (!lc->peak_valid || lc->fast_dbfs_x10 > lc->peak_dbfs_x10) {
-    lc->peak_dbfs_x10 = lc->fast_dbfs_x10;
+  if (!lc->peak_valid || lc->smooth_dbfs_x10 > lc->peak_dbfs_x10) {
+    lc->peak_dbfs_x10 = lc->smooth_dbfs_x10;
     lc->peak_valid = true;
   }
 
@@ -124,11 +153,12 @@ void lc_flush(LevelCalc *lc, LcResult *out) {
     prv_close_second(lc, out);
   }
   lc->sec_valid = false;
-  lc->fast_valid = false;
+  lc->smooth_valid = false;
+  lc->hp_valid = false;
   lc->frames_since_display = 0;
 }
 
 void lc_reset_peak(LevelCalc *lc) {
-  lc->peak_valid = lc->fast_valid;
-  lc->peak_dbfs_x10 = lc->fast_valid ? lc->fast_dbfs_x10 : LC_DB_FLOOR_X10;
+  lc->peak_valid = lc->smooth_valid;
+  lc->peak_dbfs_x10 = lc->smooth_valid ? lc->smooth_dbfs_x10 : LC_DB_FLOOR_X10;
 }
