@@ -25,6 +25,10 @@ Sub-screens are windows inside the app, so the app keeps focus and the mic keeps
 | R5 | **Vibration alert** on the watch when the 3-min rolling level is at or above the threshold. Toggle in the action menu | **P1** |
 | R15 | Configurable alert duration (1 / 3 / 5 / 10 min) | Later |
 | R16 | Vibration pattern choice (short, double, long) | Later |
+| R28 | **Dose-based alerting** (noise dose, equal-energy / exchange-rate rule): replace or extend R5's fixed 3-min average so louder levels alert sooner. 86 dB tolerated for hours, 100 dB for minutes, 120 dB for seconds. See §3 | Later, strong candidate. 3-min average stays for now (decided 2026-12-11) |
+| R29 | **"Allowed time left" warnings**: one-off popup + vibe when the predicted remaining time at the current level drops below 30 min, then below 15 min (rounded buckets, not a ticking clock). Only while above the threshold | Later (with R28) |
+| R30 | **Exposure details screen**: session dose % (watch = event session), allowed time at the current level (rounded), standard used. Not on the main meter screen (avoid clutter). Reached via DOWN page or action menu | Later (with R17/R18/R28) |
+| R31 | **Dose on both devices, different roles**: phone = all-day / daily dose; watch = *event companion* (concert etc., phone not at hand), session dose computed on the watch itself, merged into the phone's daily dose when synced. See §4 | Later (with R28) |
 
 ### Watch screens
 | ID | Feature | Status |
@@ -47,6 +51,8 @@ Sub-screens are windows inside the app, so the app keeps focus and the mic keeps
 | R20 | **App Glance** in the watch launcher: last level and OK/Loud | Later (API to verify) |
 | R21 | Large-digits / high-contrast display mode | Later |
 | R22 | Support for Pebble 2 Duo (`flint`, B/W) and Round 2 (`gabbro`, round) | Later |
+| R32 | **Approximate A-weighting on the watch**: cheap integer high-pass (low-frequency cut), deliberately conservative (removes less than true A-weighting, so it reads high rather than low) | Later (before R28 on watch) |
+| R33 | **Covered-watch handling** (under a sleeve): action-menu toggle "Under sleeve" adding a fixed positive correction; later maybe auto-detect from high-frequency loss. See §4 | Later |
 
 ### Phone
 | ID | Feature | Status |
@@ -57,5 +63,43 @@ Sub-screens are windows inside the app, so the app keeps focus and the mic keeps
 | R23 | **Timeline pin** on the watch with the daily exposure summary (PebbleKit 2 supports timeline pins) | Later |
 | R24 | Start the watch app from the phone when phone measuring starts (`startAppOnTheWatch`) | Later |
 | R25 | Home-screen widget with current level and today's dose | Later |
-| R26 | Watch-vs-phone drift check: compare overlapping seconds and suggest a recalibration | Later |
+| R26 | **Watch ↔ phone cross-check / best-effort calibration**: when both measure at the same time and both are uncovered, compare overlapping seconds, median offset, *suggest* (not force) a watch calibration offset. Never required | Later |
+| R34 | **Pocket / desk detection for the phone dose**: proximity + light sensor (+ orientation, motion) to classify *open* / *pocket or bag*; apply a cautious correction or flag the data as low-confidence. See §4 | Later (P2 candidate) |
 | R27 | Dutch translation (watch + phone) | Later |
+
+## 3. Notes on dose-based alerting (R28–R30), 2026-12-11
+
+**Concept.** Noise *dose* (also: time-weighted average, TWA; daily exposure level L_EX,8h). Allowed time halves for every *exchange rate* step above a *criterion level*:
+
+`T(L) = T_c / 2^((L − L_c) / q)` · dose = Σ Δt / T(L) · 100 % = full daily allowance.
+
+| Standard | L_c / T_c | q (exchange rate) | Notes |
+|---|---|---|---|
+| NIOSH REL (used in this project) | 85 dBA / 8 h | 3 dB | 88 → 4 h, 91 → 2 h, 94 → 1 h, 97 → 30 min, 100 → 15 min, 103 → 7.5 min, 106 → ~4 min, 115 → ~28 s, 120 → ~9 s |
+| OSHA PEL (US legal limit) | 90 dBA / 8 h | 5 dB | More lenient; widely criticised |
+| EU Directive 2003/10/EC | action 80 / 85, limit 87 dB(A) L_EX,8h | 3 dB | Workplace |
+| WHO / ITU-T H.870 safe listening | 80 dBA / 40 h per **week** | 3 dB | Weekly budget; Apple's Noise/Health uses a WHO-style budget |
+
+**Design ideas.**
+- Remaining time at the current level: `T_left = (1 − dose) × T(L_now)`; use a short rolling Leq (e.g. 1 min) for L_now so it doesn't jump. Round into buckets (> 2 h, 1 h, 30 min, 15 min, 5 min, < 1 min).
+- Popups (R29) fire once per bucket crossing with hysteresis, only when L_now ≥ threshold, so 86 dB in a quiet day never nags.
+- The user threshold could become the criterion level L_c (e.g. 80 dB → 25 h at 80, 8 h at 85 with q = 3) — one setting drives both "Loud" and the dose.
+- A-weighting: the watch level is currently unweighted, so watch dose over-reads low-frequency noise (traffic, HVAC). Add a simple A-weighting IIR on the watch, or count only phone/calibrated data, before showing dose numbers.
+- Coverage: the watch app only measures in the foreground, so a watch-only daily dose is a lower bound. The phone (P2/P3) is the natural owner of the daily dose; the watch shows it (R18).
+- Wording: "allowed" / "recommended limit", not a medical claim; name the standard in the details screen.
+
+## 4. Dose in practice: devices, covering, filters (2026-12-11)
+
+**Aim: informative and risk-aware, not lab-accurate.** When unsure, err on the side of reading *high* (over-warning beats under-warning), and label numbers "approximate".
+
+**Roles (R31).**
+- *Phone*: background all-day measuring, daily / weekly dose, history. Will spend long periods in a pocket, bag or on a desk.
+- *Watch*: event companion. Opened at a concert, festival, club, workshop. Session dose and "allowed time left" are computed on the watch so they work without the phone nearby; synced seconds are added to the daily dose later (phone deduplicates overlapping seconds, preferring the uncovered/more reliable source).
+
+**Covering.** Fabric (pocket, sleeve, bag) mainly damps high frequencies, so a covered mic reads low, typically a few dB and more for thick layers or bags. To verify by measurement on both devices (same source, covered vs uncovered).
+- *Phone (R34)*: Android proximity sensor "near" + low ambient light ≈ in pocket / bag; face-down on a desk = proximity near but light partially present. Options: add a cautious fixed correction (e.g. +3 dB, to tune), or keep the raw value and mark the seconds low-confidence in history. Start with marking + a small correction.
+- *Watch (R33)*: Pebble has no proximity sensor; ambient-light access on `emery` to verify. First step is a manual "Under sleeve" toggle in the action menu with a fixed correction. Possible later: detect covering from the spectrum (high/low band energy ratio) on the watch.
+
+**Filters (R32).** Full A-weighting is not needed. A first-order or second-order high-pass around 100–200 Hz removes most of the A-weighting's low-frequency cut at low CPU cost. It intentionally removes less than true A-weighting below that, so levels err high. Phone does proper A-weighting (06), which is cheap there.
+
+**Cross-check (R26).** Opportunistic: when phone and watch both log the same seconds, both "open"/uncovered, and level is steady and above ~60 dB, compute the median difference over a few minutes and *offer* it as the watch calibration offset. Best effort, never blocking.
