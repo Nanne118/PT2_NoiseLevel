@@ -1,0 +1,70 @@
+# 03: Watch↔phone protocol (draft for docs/protocol.md)
+
+> This draft becomes `docs/protocol.md` when Phase 1 coding starts. After that, `docs/protocol.md` is the single source of truth and this file only points to it.
+
+Protocol version: **1**
+
+## 1. Units and conventions
+- `*_X10` values are decibels × 10, signed. Example: `725` = 72.5 dB, `-15` = −1.5 dB.
+- Watch levels are **relative dB**: dBFS + calibration offset. They are Z-weighted (unweighted) and **not** A-weighted.
+- `TS` is unix time in seconds, UTC (`time()` on the watch), and marks the **start** of the 1-second interval.
+- Byte order is little-endian (ARM).
+
+## 2. AppMessage keys
+
+Numeric IDs are fixed explicitly in `watch/package.json` (`pebble.messageKeys` as an object). The Android app has no other way to know them (see 00, D7).
+
+| Key | ID | Direction | Type on the wire | Meaning |
+|-----|----|-----------|------------------|---------|
+| `DB_X10` | 1 | watch → phone | int16 | 1 s Leq for interval `TS`, calibrated (dB × 10) |
+| `PEAK_X10` | 2 | watch → phone | int16 | Peak (max Fast-weighted level) since the last reset (dB × 10) |
+| `TS` | 3 | watch → phone | uint32 | Interval start, unix seconds UTC |
+| `THRESHOLD_X10` | 10 | **both ways** | int16 | "Loud" threshold (dB × 10). Default 800. Can be changed on the watch (action menu) or the phone |
+| `CAL_OFFSET_X10` | 11 | phone → watch | int16 | Offset added to dBFS (dB × 10). Default 1200 |
+| `ALERT_ENABLED` | 12 | **both ways** | uint8 | Watch vibration alert, 0 = off, 1 = on. Default 1 |
+| `ALERT_MINUTES` | 13 | reserved | uint8 | Alert averaging duration (roadmap R15). The watch uses a fixed 3 min for now |
+
+Rules:
+- Watch → phone: one message per second with `DB_X10`, `PEAK_X10` and `TS` together, sent **only when** `connection_service_peek_pebble_app_connection()` is true and no message is in flight. If the outbox is busy or the send fails, that value is dropped (latest wins). The DataLog copy is the record.
+- Watch → phone settings: when the user changes `THRESHOLD_X10` or `ALERT_ENABLED` on the watch, the watch sends a message with only those keys (no `TS`). Send is retried on outbox free or reconnect until it is acked. The phone stores the value as its own setting.
+- Conflicts: last write wins. When the watch app opens, the phone pushes its settings (Phase 3, `onAppOpened`), unless the watch has an unsent change, which it sends first.
+- Phone → watch: a message may hold any subset of the setting keys. The watch checks ranges (threshold 30.0–130.0 dB, offset 0.0–200.0 dB), saves with `persist_write_int`, and applies the change immediately. Out-of-range values are ignored.
+- Ack: the phone acks every watch message (PebbleKit Android 2: return `ReceiveResult.Ack` from `onMessageReceived`).
+- Width note: if PebbleKit Android 2 cannot read or write int16, both sides switch to int32 for these keys. That is a ❓ to check in Phase 3 (00, D8), and the protocol version stays 1.
+
+## 3. DataLogging
+
+| Field | Value |
+|---|---|
+| Tag | `0xDB01` |
+| Item type | `DATA_LOGGING_BYTE_ARRAY` |
+| Item length | 6 bytes |
+| Session | created at app start with `resume = true` and finished at app exit |
+| Rate | 1 item per second while measuring. No items while the mic is stopped (gaps are real gaps) |
+
+Item layout (packed, little-endian):
+
+```c
+typedef struct __attribute__((packed)) {
+  uint32_t timestamp;   // unix seconds UTC, interval start
+  int16_t  db_x10;      // 1 s Leq, calibrated, dB × 10
+} DbLogItem;            // sizeof == 6
+```
+
+Phone handling: parse `data.size / 6` items and insert each as `(source='watch', timestamp, db_x10)` with `INSERT OR IGNORE`. Return `Ack` only after the DB transaction commits, and `Nack` if it fails.
+
+Calibration semantics: `db_x10` uses the offset that was **active on the watch at that time**. If the offset changes later, old values are not changed.
+
+## 4. Persistent storage keys (watch)
+
+| persist key | Content |
+|---|---|
+| 1 | `THRESHOLD_X10` (int32) |
+| 2 | `CAL_OFFSET_X10` (int32). Its **absence** means "uncalibrated" |
+| 3 | storage schema version (int32, = 1) |
+| 4 | `ALERT_ENABLED` (bool) |
+| 5 | dirty-for-phone flags (int32 bitmask: bit0 threshold, bit1 alert), so an unsent change survives an app restart |
+
+## 5. Capacity notes
+- DataLogging spool: about 640 KB shared by all apps. Our app writes 6 B/s, about 21.6 KB per hour of measuring.
+- AppMessage buffers: inbox 64 B and outbox 64 B are enough (3 int tuples ≈ 1 + 3×7 + 2+2+4 = 30 B).
