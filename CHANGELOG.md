@@ -4,6 +4,8 @@ User-visible changes for each GitHub release. Add entries under *Unreleased* as 
 
 ## Unreleased
 
+## 0.1.0 build 10 (2026-12-16)
+
 - First version of the Noise app for the Pebble Time 2: live sound level, level bar, peak, and an OK / Loud card against your own limit.
 - The watch vibrates once when the 3-minute average reaches your limit. You can switch this off.
 - The level is averaged over 0.5 seconds, so it is readable but still reacts quickly.
