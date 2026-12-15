@@ -11,5 +11,5 @@ User-visible changes for each GitHub release. Add entries under *Unreleased* as 
 - UP turns the backlight on for 10 seconds.
 - DOWN opens a graph of the last 5 minutes. Press DOWN again to switch to 1 minute.
 - SELECT opens the menu: reset peak, vibration alert, limit (80, 85 or custom) and Info.
-- Info shows typical levels, safe daily times, and the installed version at the bottom.
+- Info shows the installed version, typical levels and safe daily times.
 - Known limits: levels are approximate until calibrated, rubbing the watch can still show "Loud", and measuring stops when the app closes.

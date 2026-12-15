@@ -21,7 +21,8 @@ static void prv_compose(void) {
     snprintf(cal, sizeof(cal), "Not calibrated yet.");
   }
   snprintf(s_buf, sizeof(s_buf),
-           "About Noise\n\n"
+           "About Noise\n"
+           NOISE_VERSION "\n\n"
            "Typical levels\n"
            "30 dB  whisper\n"
            "60 dB  conversation\n"
@@ -43,9 +44,7 @@ static void prv_compose(void) {
            "Measuring\n"
            "Only while this app is open.\n\n"
            "Privacy\n"
-           "No audio is recorded or stored, only levels.\n\n"
-           "Version\n"
-           NOISE_VERSION,
+           "No audio is recorded or stored, only levels.",
            (int)lc_div_round(s->threshold_x10, 10), cal);
 }
 

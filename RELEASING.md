@@ -39,7 +39,7 @@ Do not release untested or half-done features, or when only docs, scripts or tes
 
 ## Versions
 
-Versions read `x.y.z build n`, for example `0.1.0 build 9`. The app shows its version and commit at the bottom of the Info screen.
+Versions read `x.y.z build n`, for example `0.1.0 build 9`. The app shows its version and commit at the top of the Info screen.
 
 - **x.y.z** is `version` in `watch/package.json`, set by hand. Minor (y) is the phase below. Patch (z) goes up for a fix-only release after a phase's release.
 - **build n** is the git commit count, worked out at build time, so each build can be traced to one commit. Commit before every build that goes on the watch; the scripts refuse to run with uncommitted changes. Pebble has no separate build number, so the watch's own app list shows only the version.
