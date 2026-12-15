@@ -1,10 +1,30 @@
 #
 # Default Pebble SDK build rules (from `pebble new-project`, SDK 4.44).
 #
+import json
 import os.path
+import subprocess
 
 top = '.'
 out = 'build'
+
+
+def git(*args):
+    # safe.directory: in WSL the repository belongs to the Windows user
+    try:
+        return subprocess.check_output(('git', '-c', 'safe.directory=*') + args,
+                                       stderr=subprocess.DEVNULL).decode().strip()
+    except (OSError, subprocess.CalledProcessError):
+        return '?'
+
+
+def version_text():
+    """'x.y.z build n (commit)', see RELEASING.md. scripts/build-pbw.ps1 passes the git values."""
+    with open('package.json') as f:
+        version = json.load(f)['version']
+    build = os.environ.get('NOISE_BUILD') or git('rev-list', '--count', 'HEAD')
+    commit = os.environ.get('NOISE_COMMIT') or git('rev-parse', '--short=7', 'HEAD')
+    return '{} build {} ({})'.format(version, build, commit)
 
 
 def options(ctx):
@@ -25,6 +45,9 @@ def build(ctx):
     for platform in ctx.env.TARGET_PLATFORMS:
         ctx.env = ctx.all_envs[platform]
         ctx.set_group(ctx.env.PLATFORM_NAME)
+        ctx.env.append_value('DEFINES', 'NOISE_VERSION="{}"'.format(version_text()))
+        if os.environ.get('NOISE_DIAG') == '1':  # test build, see src/c/diag.h
+            ctx.env.append_value('DEFINES', 'NOISE_DIAG')
         app_elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)
         ctx.pbl_build(source=ctx.path.ant_glob('src/c/**/*.c'), target=app_elf, bin_type='app')
 

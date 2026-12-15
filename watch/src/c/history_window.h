@@ -1,5 +1,5 @@
 #pragma once
-// DOWN: mini history graph of the last 10 min (default) or 1 min; SELECT toggles the range.
+// DOWN: mini history graph of the last 5 min (default) or 1 min; DOWN again toggles the range.
 #include <pebble.h>
 
 #include "history.h"

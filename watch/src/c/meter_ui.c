@@ -3,6 +3,12 @@
 #include "level_calc.h"
 #include "ui_common.h"
 
+#ifdef NOISE_DIAG
+#define APP_TITLE "Noise TEST"
+#else
+#define APP_TITLE "Noise"
+#endif
+
 #define BAR_SEGMENTS 18     // 30..120 dB, 5 dB each
 #define BAR_MIN_X10 300
 #define BAR_MAX_X10 1200
@@ -93,7 +99,7 @@ static void prv_draw_warn(GContext *ctx, GPoint o, GColor card) {
 static void prv_draw_header(GContext *ctx, int w) {
   char time_buf[8];
   clock_copy_time_string(time_buf, sizeof(time_buf));
-  ui_draw_text(ctx, "Noise", fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), GRect(8, 0, 100, 22),
+  ui_draw_text(ctx, APP_TITLE, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), GRect(8, 0, 100, 22),
                GTextAlignmentLeft, GColorWhite);
   ui_draw_text(ctx, time_buf, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
                GRect(w - 108, 0, 100, 22), GTextAlignmentRight, GColorWhite);
