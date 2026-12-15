@@ -10,7 +10,7 @@ static Window *s_window;
 static Layer *s_clip;  // clips the scroll layer to the text area
 static ScrollLayer *s_scroll;
 static TextLayer *s_text;
-static char s_buf[900];
+static char s_buf[1000];
 
 static void prv_compose(void) {
   const Settings *s = settings_get();
@@ -43,7 +43,9 @@ static void prv_compose(void) {
            "Measuring\n"
            "Only while this app is open.\n\n"
            "Privacy\n"
-           "No audio is recorded or stored, only levels.",
+           "No audio is recorded or stored, only levels.\n\n"
+           "Version\n"
+           NOISE_VERSION,
            (int)lc_div_round(s->threshold_x10, 10), cal);
 }
 

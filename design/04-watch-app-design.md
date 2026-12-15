@@ -178,6 +178,7 @@ A `ScrollLayer` with a `TextLayer`. UP/DOWN scroll, BACK returns. Content:
 - NIOSH safe daily time: 85 → 8 h · 88 → 4 h · 91 → 2 h · 94 → 1 h · 97 → 30 min · 100 → 15 min.
 - Accuracy: "Approximate. Not A-weighted. Calibrated: yes/no (offset +X dB)."
 - Privacy: "No audio is recorded or stored."
+- Version: `x.y.z build n (commit)`, filled in by `wscript` (see RELEASING.md).
 
 ### 5.5 Mini history window (DOWN)
 - Graph of 1-s levels from `history` (ring of 300 values = 5 min (10 min until 2026-12-16), 0.6 KB, stored as dBFS×10 so the offset is applied when drawing).
