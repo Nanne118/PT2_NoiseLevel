@@ -1,5 +1,7 @@
 #include "action_menu.h"
 
+#include "diag.h"
+#include "info_window.h"
 #include "level_calc.h"
 #include "settings.h"
 #include "threshold_window.h"
@@ -10,6 +12,8 @@ typedef enum {
   ActLimit80,
   ActLimit85,
   ActLimitCustom,
+  ActInfo,
+  ActToggleFilter, // test build only
 } ActId;
 
 static NoiseActionMenuCallbacks s_cb;
@@ -38,6 +42,14 @@ static void prv_perform(ActionMenu *menu, const ActionMenuItem *item, void *cont
       break;
     case ActLimitCustom:
       action_menu_set_result_window(menu, threshold_window_create());
+      break;
+    case ActInfo:
+      action_menu_set_result_window(menu, info_window_create());
+      break;
+    case ActToggleFilter:
+#ifdef NOISE_DIAG
+      diag_toggle_filter();
+#endif
       break;
   }
 }
@@ -71,11 +83,17 @@ void noise_action_menu_open(NoiseActionMenuCallbacks callbacks) {
   action_menu_level_add_action(limit, s_custom_label, prv_perform,
                                (void *)(uintptr_t)ActLimitCustom);
 
-  s_root = action_menu_level_create(3);
+  s_root = action_menu_level_create(5);
   action_menu_level_add_action(s_root, "Reset peak", prv_perform, (void *)(uintptr_t)ActResetPeak);
   action_menu_level_add_action(s_root, s_alert_label, prv_perform,
                                (void *)(uintptr_t)ActToggleAlert);
   action_menu_level_add_child(s_root, limit, "Limit");
+  action_menu_level_add_action(s_root, "Info", prv_perform, (void *)(uintptr_t)ActInfo);
+#ifdef NOISE_DIAG
+  action_menu_level_add_action(s_root,
+                               diag_filter_enabled() ? "Button filter: on" : "Button filter: off",
+                               prv_perform, (void *)(uintptr_t)ActToggleFilter);
+#endif
 
   ActionMenuConfig config = {
     .root_level = s_root,

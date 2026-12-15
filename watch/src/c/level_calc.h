@@ -1,5 +1,5 @@
 #pragma once
-// Level calculation: high-pass filter, frame power, integer dB, Slow smoothing, peak hold,
+// Level calculation: high-pass filter, frame power, integer dB, 0.5 s smoothing, peak hold,
 // 1-second Leq.
 // PURE C: no pebble.h, so it can be unit-tested on the host (watch/test/).
 // All levels are dBFS x 10 (e.g. -235 = -23.5 dBFS). Calibration is applied by the caller.
@@ -9,7 +9,8 @@
 
 #define LC_SAMPLE_RATE 16000
 #define LC_DB_FLOOR_X10 (-1000)        // -100.0 dBFS: silence floor
-#define LC_SMOOTH_ALPHA_Q16 1298       // 1 - exp(-20 ms / 1 s): "Slow" time weighting per frame
+#define LC_SMOOTH_ALPHA_Q16 2570       // 1 - exp(-20 ms / 500 ms): between "Fast" and "Slow"
+#define LC_WARMUP_FRAMES 25           // plain average until this many frames; no peak before that
 #define LC_DISPLAY_EVERY_N_FRAMES 25   // 25 x 20 ms = 500 ms -> 2 display updates per second
 #define LC_HP_CUTOFF_HZ 150            // high-pass (see level_calc.c), documentation only
 #define LC_MIN_SAMPLES_PER_SECOND 8000 // a second is logged only with >= 50 % coverage
@@ -19,14 +20,19 @@ typedef struct {
   // High-pass filter state (direct form I)
   bool hp_valid;
   int32_t hp_x1, hp_x2, hp_y1, hp_y2;
-  // Slow-weighted power (Q8, sample^2 units) and its level
+  // Smoothed power (Q8, sample^2 units) and its level
   uint64_t smooth_q8;
   bool smooth_valid;
+  uint32_t smooth_n; // frames averaged so far, up to LC_WARMUP_FRAMES
   int32_t smooth_dbfs_x10;
   // Peak hold: max of the smoothed level since the last reset
   int32_t peak_dbfs_x10;
   bool peak_valid;
   uint32_t frames_since_display;
+  // Set by the caller before lc_process: keep the filter running, but leave this frame out of the
+  // level, the peak and the 1-second Leq.
+  bool ignore;
+  uint64_t frame_q8; // power of the last frame after the high-pass
   // Wall-clock-second energy accumulator
   uint32_t cur_sec;
   bool sec_valid;

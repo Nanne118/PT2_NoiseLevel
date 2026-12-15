@@ -1,6 +1,7 @@
 #include "info_window.h"
 
 #include "level_calc.h"
+#include "press_filter.h"
 #include "settings.h"
 
 #define MARGIN 8
@@ -66,6 +67,10 @@ static void prv_apply_area(Window *window) {
   layer_set_frame(scroll_layer_get_layer(s_scroll), GRect(0, 0, area.size.w, area.size.h));
 }
 
+static void prv_extra_clicks(void *context) {
+  press_filter_subscribe();
+}
+
 static void prv_load(Window *window) {
   Layer *root = window_get_root_layer(window);
   const GRect bounds = layer_get_bounds(root);
@@ -75,6 +80,9 @@ static void prv_load(Window *window) {
   layer_set_clips(s_clip, true);
   layer_add_child(root, s_clip);
   s_scroll = scroll_layer_create(bounds);
+  scroll_layer_set_callbacks(s_scroll, (ScrollLayerCallbacks){
+    .click_config_provider = prv_extra_clicks,
+  });
   scroll_layer_set_click_config_onto_window(s_scroll, window);
   scroll_layer_set_shadow_hidden(s_scroll, true);
 
@@ -106,9 +114,9 @@ static void prv_unload(Window *window) {
   s_window = NULL;
 }
 
-void info_window_push(void) {
+Window *info_window_create(void) {
   if (s_window) {
-    return;
+    return s_window;
   }
   s_window = window_create();
   window_set_window_handlers(s_window, (WindowHandlers){
@@ -116,5 +124,5 @@ void info_window_push(void) {
     .appear = prv_appear,
     .unload = prv_unload,
   });
-  window_stack_push(s_window, true);
+  return s_window;
 }

@@ -8,9 +8,9 @@ Status: **P1** = in Phase 1 · **P2–P4** = planned phase · **Later** = candid
 
 | Button | Main meter screen | Notes |
 |---|---|---|
-| UP | Open **Info** screen | R2 |
-| DOWN | Open **Mini history** screen | R4 |
-| SELECT | Open **Action menu** | Vibration alert, threshold options, reset peak. More items later |
+| UP | Backlight on for 10 s | Changed 2026-12-16 (was Info) |
+| DOWN | Open **Mini history** screen; there, DOWN switches 5 min / 1 min | R4 |
+| SELECT | Open **Action menu** | Vibration alert, threshold options, reset peak, Info (R2). More items later |
 | SELECT (long) | Reset peak (shortcut) | Added by Claude, not yet confirmed. Peak reset is also in the action menu |
 | BACK | Exit app / close sub-screen | |
 
@@ -33,8 +33,8 @@ Sub-screens are windows inside the app, so the app keeps focus and the mic keeps
 ### Watch screens
 | ID | Feature | Status |
 |----|---------|--------|
-| R2 | **Info** screen (UP): what levels mean, OK/Loud, NIOSH safe-time table, "approximate" note, calibration status | **P1** |
-| R4 | **Mini history** (DOWN): graph of the last 1 min / 10 min with threshold line, SELECT toggles the range | **P1** |
+| R2 | **Info** screen (action menu): what levels mean, OK/Loud, NIOSH safe-time table, "approximate" note, calibration status | **P1** |
+| R4 | **Mini history** (DOWN): graph of the last 1 min / 5 min with threshold line, DOWN again toggles the range | **P1** |
 | R3 | Session summary: time measured, session Leq, max, time above threshold, session dose % | Later (action menu or third DOWN page) |
 | R7 | Sync status: phone connected, last sync, logging drops | Later |
 | R8 | Calibration status detail | Later (basic line is in Info, P1) |
@@ -44,7 +44,7 @@ Sub-screens are windows inside the app, so the app keeps focus and the mic keeps
 ### Watch behaviour
 | ID | Feature | Status |
 |----|---------|--------|
-| R9 | Meter response Fast / Slow (125 ms / 1 s) option | Later. Default is Slow since 2026-12-11 (Fast fluttered on the real watch) |
+| R9 | Meter response Fast / Slow (125 ms / 1 s) option | Later. Default is 0.5 s since 2026-12-15 (on the real watch, Fast fluttered and Slow lagged) |
 | R10 | Pause logging (meter keeps running) | Later |
 | R11 | Keep backlight on | Later |
 | R19 | **Event markers**: mark "now" from the action menu (e.g. concert start), logged and shown on the phone chart | Later |

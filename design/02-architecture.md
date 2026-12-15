@@ -17,9 +17,9 @@
 │                                         │           │    (live + dirty│  │
 │                                         ▼           │     settings)   │  │
 │                    ┌─────────────────────────────┐  │                 │  │
-│                    │ history (10 min, 3-min roll)│──┼──► alert → vibe │  │
+│                    │ history (5 min, 3-min roll) │──┼──► alert → vibe │  │
 │                    └─────────────────────────────┘  │                 │  │
-│  UP Info · DOWN History · SELECT Action menu ───────┼──► settings     │  │
+│  UP Light · DOWN History · SELECT Action menu ──────┼──► settings     │  │
 │                                    (threshold / alert)  (persist_*)   │  │
 │  settings (persist_*) ◄──────── AppMessage inbox ◄────────────────────┼──┤
 └───────────────────────────────────────────────────────────────────────┘  │

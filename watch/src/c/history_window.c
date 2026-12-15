@@ -1,6 +1,7 @@
 #include "history_window.h"
 
 #include "level_calc.h"
+#include "press_filter.h"
 #include "settings.h"
 #include "ui_common.h"
 
@@ -14,7 +15,7 @@
 static Window *s_window;
 static Layer *s_layer;
 static const History *s_hist;
-static bool s_ten_minutes = true;
+static bool s_five_minutes = true;
 
 static int prv_y(int32_t v_x10, int top, int h) {
   if (v_x10 < AXIS_MIN_X10) v_x10 = AXIS_MIN_X10;
@@ -27,13 +28,13 @@ static void prv_update_proc(Layer *layer, GContext *ctx) {
   const GRect ub = layer_get_unobstructed_bounds(layer);
   const Settings *s = settings_get();
   const int32_t off = s->cal_offset_x10;
-  const uint32_t range = s_ten_minutes ? HIST_LEN : 60;
+  const uint32_t range = s_five_minutes ? HIST_LEN : 60;
 
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, full, 0, GCornerNone);
 
   // Header: range and stats
-  ui_draw_text(ctx, s_ten_minutes ? "Last 10 min" : "Last 1 min",
+  ui_draw_text(ctx, s_five_minutes ? "Last 5 min" : "Last 1 min",
                fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), GRect(8, 0, 120, 22),
                GTextAlignmentLeft, GColorWhite);
   char stats[40];
@@ -103,19 +104,20 @@ static void prv_update_proc(Layer *layer, GContext *ctx) {
   }
 
   // Footer: time axis
-  ui_draw_text(ctx, s_ten_minutes ? "-10 min" : "-60 s", f14, GRect(left, bottom + 1, 60, 16),
+  ui_draw_text(ctx, s_five_minutes ? "-5 min" : "-60 s", f14, GRect(left, bottom + 1, 60, 16),
                GTextAlignmentLeft, GColorLightGray);
   ui_draw_text(ctx, "now", f14, GRect(right - 40, bottom + 1, 40, 16), GTextAlignmentRight,
                GColorLightGray);
 }
 
-static void prv_select_click(ClickRecognizerRef recognizer, void *context) {
-  s_ten_minutes = !s_ten_minutes;
+static void prv_down_click(ClickRecognizerRef recognizer, void *context) {
+  s_five_minutes = !s_five_minutes;
   layer_mark_dirty(s_layer);
 }
 
 static void prv_click_config(void *context) {
-  window_single_click_subscribe(BUTTON_ID_SELECT, prv_select_click);
+  window_single_click_subscribe(BUTTON_ID_DOWN, prv_down_click);
+  press_filter_subscribe();
 }
 
 static void prv_load(Window *window) {

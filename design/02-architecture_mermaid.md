@@ -27,9 +27,9 @@ flowchart LR
     agg --> dl["DataLogging"]
     agg --> amOut["AppMessage out"]
     amIn["AppMessage inbox"] --> set["settings (persist_*)"]
-    hist["history<br/>10 min ring · 3-min rolling"]
+    hist["history<br/>5 min ring · 3-min rolling"]
     alert["alert → vibe"]
-    wins["UP Info · DOWN History<br/>SELECT Action menu"]
+    wins["UP Light · DOWN History<br/>SELECT Action menu"]
   end
 
   core(["Core 'Pebble' app<br/>≥ 1.0.7.7"])
