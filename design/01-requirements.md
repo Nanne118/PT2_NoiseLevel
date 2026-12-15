@@ -33,7 +33,7 @@ Not copied: Apple branding, the ear icon, the exact typography, or the complicat
 - W7 Each 1 s value goes to DataLogging (tag 0xDB01). When the phone is connected, it is also sent as an AppMessage. Failures are handled quietly.
 - W8 Receive THRESHOLD_X10 and CAL_OFFSET_X10 from the phone and keep them with `persist_*`.
 - W9 A clear screen for every mic start error and for permission revocation.
-- W11 Navigation: UP = Info screen, DOWN = mini history (1/10 min), SELECT = action menu (reset peak, vibration alert on/off, threshold 80/85/custom). See [08-roadmap.md](08-roadmap.md).
+- W11 Navigation: UP = backlight on for 10 s, DOWN = mini history (1/5 min), SELECT = action menu (reset peak, vibration alert on/off, threshold 80/85/custom, Info screen). See [08-roadmap.md](08-roadmap.md).
 - W12 Vibration alert when the 3-min rolling level is at or above the threshold (default on, once per loud episode).
 - W13 Threshold and alert changes made on the watch are kept and sent to the phone when connected.
 - W10 Battery-aware: no polling timers. Redraws are driven by the mic callback, and only when a displayed value changes.

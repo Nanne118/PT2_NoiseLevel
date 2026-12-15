@@ -1,6 +1,7 @@
 #include "threshold_window.h"
 
 #include "level_calc.h"
+#include "press_filter.h"
 #include "settings.h"
 #include "ui_common.h"
 
@@ -61,6 +62,7 @@ static void prv_click_config(void *context) {
   window_single_repeating_click_subscribe(BUTTON_ID_UP, 100, prv_up);
   window_single_repeating_click_subscribe(BUTTON_ID_DOWN, 100, prv_down);
   window_single_click_subscribe(BUTTON_ID_SELECT, prv_select);
+  press_filter_subscribe();
 }
 
 static void prv_load(Window *window) {
