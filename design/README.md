@@ -17,4 +17,4 @@ Source brief: `input_docs/prompt_11dec2026_0155`. Reference material: `input_doc
 | 07 | [07-phase1-plan.md](07-phase1-plan.md) | **Phase 1:** implementation plan, file list, decisions and open questions |
 | 08 | [08-roadmap.md](08-roadmap.md) | Feature register (R1–R27) with status, plus the watch button/navigation model |
 
-Status (2026-12-11): Phase 1 watch code written and tested on the emulator; see [07 §8](07-phase1-plan.md). Waiting for review and real-watch testing.
+Status (2026-12-11): Phase 1 watch code written and tested on the emulator; see [07 §8](07-phase1-plan.md). Since 2026-12-16 it also runs on a real watch, with fixes from that testing (04 §3).
