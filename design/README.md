@@ -16,5 +16,6 @@ Source brief: `input_docs/prompt_11dec2026_0155`. Reference material: `input_doc
 | 06 | [06-android-app-outline.md](06-android-app-outline.md) | Phases 2–4: Android outline, to be detailed when those phases start |
 | 07 | [07-phase1-plan.md](07-phase1-plan.md) | **Phase 1:** implementation plan, file list, decisions and open questions |
 | 08 | [08-roadmap.md](08-roadmap.md) | Feature register (R1–R27) with status, plus the watch button/navigation model |
+| 09 | [09-phase2-steps.md](09-phase2-steps.md) | **Phase 2:** the Android app in small steps, with status |
 
 Status (2026-12-11): Phase 1 watch code written and tested on the emulator; see [07 §8](07-phase1-plan.md). Since 2026-12-16 it also runs on a real watch, with fixes from that testing (04 §3).
