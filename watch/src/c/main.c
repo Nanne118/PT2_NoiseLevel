@@ -4,21 +4,24 @@
 
 #include "action_menu.h"
 #include "alert.h"
+#include "diag.h"
 #include "history.h"
 #include "history_window.h"
-#include "info_window.h"
 #include "level_calc.h"
 #include "meter_ui.h"
 #include "mic_ctl.h"
+#include "press_filter.h"
 #include "settings.h"
 #include "uplink.h"
 
 #define LOUD_HYSTERESIS_X10 10 // back to OK only 1 dB below the threshold
+#define LIGHT_MS 10000         // UP: backlight on for this long
 
 static Window *s_main_window;
 static LevelCalc s_lc;
 static History s_hist;
 static bool s_loud;
+static AppTimer *s_light_timer;
 
 static int16_t prv_clamp16(int32_t v) {
   return (int16_t)(v < -32767 ? -32767 : (v > 32767 ? 32767 : v));
@@ -70,7 +73,11 @@ static void prv_on_second(const LcResult *r) {
 
 static void prv_on_frame(const int16_t *samples, size_t count) {
   LcResult r;
-  lc_process(&s_lc, samples, count, (uint32_t)time(NULL), &r);
+  const uint32_t now = (uint32_t)time(NULL);
+  diag_measure(samples, count, now);
+  if (!press_filter_process(&s_lc, samples, count, now, &r)) {
+    return;
+  }
   if (r.second_ready) {
     prv_on_second(&r);
   }
@@ -81,6 +88,13 @@ static void prv_on_frame(const int16_t *samples, size_t count) {
 
 static void prv_on_stopping(void) {
   LcResult r;
+  while (press_filter_drain(&s_lc, &r)) {
+    if (r.second_ready) {
+      prv_on_second(&r);
+    }
+  }
+  press_filter_init();
+  diag_stopped();
   lc_flush(&s_lc, &r);
   if (r.second_ready) {
     prv_on_second(&r);
@@ -105,8 +119,16 @@ static void prv_reset_peak(void) {
 
 // --- buttons ---------------------------------------------------------------------------------
 
+static void prv_light_off(void *context) {
+  s_light_timer = NULL;
+  light_enable(false); // back to the system's automatic control
+}
+
 static void prv_up_click(ClickRecognizerRef recognizer, void *context) {
-  info_window_push();
+  light_enable(true);
+  if (!s_light_timer || !app_timer_reschedule(s_light_timer, LIGHT_MS)) {
+    s_light_timer = app_timer_register(LIGHT_MS, prv_light_off, NULL);
+  }
 }
 
 static void prv_down_click(ClickRecognizerRef recognizer, void *context) {
@@ -131,6 +153,7 @@ static void prv_click_config(void *context) {
   window_single_click_subscribe(BUTTON_ID_DOWN, prv_down_click);
   window_single_click_subscribe(BUTTON_ID_SELECT, prv_select_click);
   window_long_click_subscribe(BUTTON_ID_SELECT, 700, prv_select_long_click, NULL);
+  press_filter_subscribe();
 }
 
 // --- clock -----------------------------------------------------------------------------------
@@ -146,6 +169,10 @@ static void prv_main_load(Window *window) {
   meter_ui_create(window);
 }
 
+static void prv_main_appear(Window *window) {
+  press_filter_window_changed(); // back from a sub-window or the action menu
+}
+
 static void prv_main_unload(Window *window) {
   meter_ui_destroy();
 }
@@ -155,11 +182,14 @@ static void prv_init(void) {
   hist_init(&s_hist);
   alert_init();
   settings_load(prv_on_settings_changed);
+  press_filter_init();
+  diag_init();
 
   s_main_window = window_create();
   window_set_click_config_provider(s_main_window, prv_click_config);
   window_set_window_handlers(s_main_window, (WindowHandlers){
     .load = prv_main_load,
+    .appear = prv_main_appear,
     .unload = prv_main_unload,
   });
   window_stack_push(s_main_window, true);
@@ -176,6 +206,11 @@ static void prv_init(void) {
 
 static void prv_deinit(void) {
   mic_ctl_deinit();       // closes the last (partial) second through prv_on_stopping
+  diag_deinit();
+  if (s_light_timer) {
+    app_timer_cancel(s_light_timer);
+    prv_light_off(NULL);
+  }
   tick_timer_service_unsubscribe();
   uplink_deinit();        // finishes the DataLogging session
   window_destroy(s_main_window);

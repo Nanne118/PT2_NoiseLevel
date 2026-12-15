@@ -7,6 +7,7 @@
 
 #include "../src/c/history.h"
 #include "../src/c/level_calc.h"
+#include "../src/c/press_gate.h"
 
 static int s_failures = 0;
 static int s_checks = 0;
@@ -118,8 +119,8 @@ static void test_energy_average(void) {
         got.sec_dbfs_x10);
 }
 
-static void test_slow_step(void) {
-  // Step from silence to -20 dBFS: Slow power should reach ~63 % after ~1 s (49-51 frames)
+static void test_smooth_step(void) {
+  // Step from silence to -20 dBFS: smoothed power should reach ~63 % after ~0.5 s (24-26 frames)
   LevelCalc lc;
   lc_init(&lc);
   int16_t quiet[FRAME], loud[FRAME];
@@ -140,7 +141,7 @@ static void test_slow_step(void) {
     }
     if (frames_to_63 < 0 && lc.smooth_q8 >= (uint64_t)(0.632 * (double)target)) frames_to_63 = f;
   }
-  CHECK(frames_to_63 >= 49 && frames_to_63 <= 51, "Slow 63 %% after %d frames (expect 49-51)",
+  CHECK(frames_to_63 >= 24 && frames_to_63 <= 26, "63 %% after %d frames (expect 24-26)",
         frames_to_63);
 }
 
@@ -149,7 +150,7 @@ static void test_peak(void) {
   lc_init(&lc);
   int phase = 0;
   feed(&lc, amp_for_dbfs(-10.0), 100, 1.0, &phase, NULL, NULL);
-  // Slow weighting decays ~4.3 dB/s, so give it 12 s to settle at -40
+  // 0.5 s smoothing decays ~8.7 dB/s; 12 s is ample to settle at -40
   feed(&lc, amp_for_dbfs(-40.0), 101, 12.0, &phase, NULL, NULL);
   CHECK(abs(lc.peak_dbfs_x10 - (-100)) <= 2, "peak holds -10 dBFS, got %d", lc.peak_dbfs_x10);
   lc_reset_peak(&lc);
@@ -237,8 +238,8 @@ static void test_history_ring(void) {
     hist_add(&h, t, -(int32_t)(t % 1000), power_for_dbfs_x10(-(int32_t)(t % 1000)));
   }
   CHECK(hist_get(&h, 0) == -(10699 % 1000), "newest value");
-  CHECK(hist_get(&h, 599) == -((10699 - 599) % 1000), "oldest value");
-  CHECK(hist_get(&h, 600) == HIST_MISSING, "beyond ring");
+  CHECK(hist_get(&h, HIST_LEN - 1) == -((10699 - (HIST_LEN - 1)) % 1000), "oldest value");
+  CHECK(hist_get(&h, HIST_LEN) == HIST_MISSING, "beyond ring");
   // gap of 5 seconds
   hist_add(&h, 10705, -200, power_for_dbfs_x10(-200));
   CHECK(hist_get(&h, 0) == -200, "after gap newest");
@@ -291,12 +292,68 @@ static void test_alert(void) {
   CHECK(hist_alert_eval(&a, true, true, 805, 800), "fires again after re-arm");
 }
 
+static void test_press_gate(void) {
+  static PressGate g;
+  pg_init(&g);
+  int16_t buf[FRAME] = {0};
+  // Start-up: frames 1-25 ignored, also with a press at frame 5. Press after frame 50: frames
+  // 46-50 (queued) and 51-60 ignored. All in order, none lost.
+  int out = 0;
+  for (int f = 1; f <= 80; f++) {
+    buf[0] = (int16_t)f;
+    const PgFrame *p = pg_push(&g, buf, FRAME, (uint32_t)f);
+    CHECK((p != NULL) == (f > PG_BEFORE_FRAMES), "gate: delay at frame %d", f);
+    if (p) {
+      out++;
+      CHECK(p->samples[0] == out && p->now == (uint32_t)out, "gate: order at %d", out);
+      CHECK(p->ignore == (out <= 25 || (out >= 46 && out <= 60)), "gate: ignore flag of frame %d", out);
+    }
+    if (f == 5 || f == 50) pg_event(&g);
+  }
+  while (pg_pop(&g)) out++;
+  CHECK(out == 80, "gate: all frames come out, got %d", out);
+}
+
+static void test_ignore(void) {
+  // A loud burst in ignored frames must not reach the level, the peak or the second. The ignored
+  // span outlasts the burst, as with the press gate, so the high-pass tail has died out by then
+  LevelCalc lc;
+  lc_init(&lc);
+  int16_t buf[FRAME];
+  int phase = 0;
+  LcResult r, got = {0};
+  for (int f = 0; f < 101; f++) {
+    lc.ignore = f >= 60 && f < 75;
+    make_sine(buf, FRAME, amp_for_dbfs(f >= 60 && f < 70 ? -5.0 : -50.0), 1000.0, &phase);
+    lc_process(&lc, buf, FRAME, 900 + f / 50, &r);
+    if (r.second_ready) got = r;
+  }
+  CHECK(got.sec_ts == 901 && abs(got.sec_dbfs_x10 - (-500)) <= 5, "ignore: Leq got %d",
+        got.sec_dbfs_x10);
+  CHECK(abs(lc.peak_dbfs_x10 - (-500)) <= 5, "ignore: peak got %d", lc.peak_dbfs_x10);
+}
+
+static void test_warmup(void) {
+  // One loud 20 ms frame right after start: averaged over 0.5 s (-14 dB), not taken in full
+  LevelCalc lc;
+  lc_init(&lc);
+  int16_t buf[FRAME];
+  int phase = 0;
+  LcResult r;
+  for (int f = 0; f < 60; f++) {
+    make_sine(buf, FRAME, amp_for_dbfs(f == 0 ? -20.0 : -80.0), 1000.0, &phase);
+    lc_process(&lc, buf, FRAME, 1, &r);
+    if (f < LC_WARMUP_FRAMES - 1) CHECK(!lc.peak_valid, "warm-up: no peak at frame %d", f);
+  }
+  CHECK(abs(lc.peak_dbfs_x10 - (-340)) <= 3, "warm-up: peak -34.0, got %d", lc.peak_dbfs_x10);
+}
+
 int main(void) {
   test_log_accuracy();
   test_silence();
   test_sine_levels();
   test_energy_average();
-  test_slow_step();
+  test_smooth_step();
   test_highpass();
   test_peak();
   test_coverage();
@@ -304,6 +361,9 @@ int main(void) {
   test_history_ring();
   test_history_rolling();
   test_alert();
+  test_press_gate();
+  test_ignore();
+  test_warmup();
   printf("%d checks, %d failures\n", s_checks, s_failures);
   return s_failures == 0 ? 0 : 1;
 }

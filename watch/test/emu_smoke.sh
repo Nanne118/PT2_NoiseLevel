@@ -76,8 +76,8 @@ check "tone 5% after bad offset" "$(leq_for_tone 5)" 810 3
 quiet pebble send-app-message $EMU --int 11=1200 >/dev/null
 
 echo "== screens"
-btn up; shot info; btn back
-btn down; shot history_10min; btn select; shot history_1min; btn back
+btn select down down down select; shot info; btn back
+btn down; shot history_5min; btn down; shot history_1min; btn back
 btn select; shot action_menu; btn down down select; shot limit_menu; btn back back
 
 echo "== permission revoked -> error screen, grant + SELECT -> running"

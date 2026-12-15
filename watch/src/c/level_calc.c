@@ -109,17 +109,29 @@ void lc_process(LevelCalc *lc, const int16_t *samples, size_t count, uint32_t no
   lc->hp_x1 = x1; lc->hp_x2 = x2; lc->hp_y1 = y1; lc->hp_y2 = y2;
   const uint64_t p = (sumsq << 8) / count;
 
-  // Slow exponential smoothing on power (not on dB)
-  if (!lc->smooth_valid) {
+  lc->frame_q8 = p;
+
+  // Exponential smoothing (0.5 s) on power (not on dB)
+  if (lc->ignore) {
+    // keep the previous level
+  } else if (!lc->smooth_valid) {
     lc->smooth_q8 = p;
     lc->smooth_valid = true;
+    lc->smooth_n = 1;
   } else {
+    // Warm-up: plain average, so that one loud first frame does not set the level on its own
+    int64_t alpha = LC_SMOOTH_ALPHA_Q16;
+    if (lc->smooth_n < LC_WARMUP_FRAMES) {
+      lc->smooth_n++;
+      alpha = 65536 / lc->smooth_n;
+    }
     const int64_t d = (int64_t)p - (int64_t)lc->smooth_q8;
-    lc->smooth_q8 = (uint64_t)((int64_t)lc->smooth_q8 + (d * LC_SMOOTH_ALPHA_Q16) / 65536);
+    lc->smooth_q8 = (uint64_t)((int64_t)lc->smooth_q8 + (d * alpha) / 65536);
   }
   lc->smooth_dbfs_x10 = lc_power_q8_to_dbfs_x10(lc->smooth_q8);
 
-  if (!lc->peak_valid || lc->smooth_dbfs_x10 > lc->peak_dbfs_x10) {
+  if (lc->smooth_valid && lc->smooth_n >= LC_WARMUP_FRAMES &&
+      (!lc->peak_valid || lc->smooth_dbfs_x10 > lc->peak_dbfs_x10)) {
     lc->peak_dbfs_x10 = lc->smooth_dbfs_x10;
     lc->peak_valid = true;
   }
@@ -134,8 +146,10 @@ void lc_process(LevelCalc *lc, const int16_t *samples, size_t count, uint32_t no
     prv_close_second(lc, out);
     lc->cur_sec = now;
   }
-  lc->sec_sumsq += sumsq;
-  lc->sec_n += (uint32_t)count;
+  if (!lc->ignore) {
+    lc->sec_sumsq += sumsq;
+    lc->sec_n += (uint32_t)count;
+  }
   if (lc->sec_n > 4 * LC_SAMPLE_RATE) { // clock stuck: drop rather than overflow
     lc->sec_sumsq = 0;
     lc->sec_n = 0;

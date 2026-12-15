@@ -54,8 +54,8 @@ README.md                       updated: repo layout + watch build/install
 |---|----------|----------|
 | 1 | Repo layout | **Option A:** repo root holds `watch/`, `android/`, `docs/`, `design/` |
 | 2 | Default watch threshold | **80 dB**. Selecting 80 / 85 / custom is in Phase 1 on the watch (R1) |
-| 3 | Buttons | **UP = Info, DOWN = Mini history, SELECT = Action menu** (reset peak, vibration alert, threshold 80/85/custom). Long SELECT = reset peak. All other ideas are in 08 |
-| 4 | Peak definition | **Max of the smoothed level** (Lmax; Slow weighting since 2026-12-11) |
+| 3 | Buttons | **UP = backlight 10 s (was Info until 2026-12-16; Info is now in the action menu), DOWN = Mini history, SELECT = Action menu** (reset peak, vibration alert, threshold 80/85/custom). Long SELECT = reset peak. All other ideas are in 08 |
+| 4 | Peak definition | **Max of the smoothed level** (Lmax; 0.5 s smoothing since 2026-12-15) |
 | 5 | Names | Watch project `noise_pt2`, launcher name "Noise". Android project `noise_android`, applicationId `io.github.nanne118.noise_android`, launcher name "Noise" |
 | 6 | Test hardware | Pebble Time 2 (`emery`), firmware 4.44.4 ✅, Core Pebble Android app 2.1.1.3 ✅ |
 
