@@ -1,6 +1,6 @@
 # Noise: notes for Claude
 
-Sound level app for the Pebble Time 2 (C, `watch/`), with an Android companion planned. See [README.md](README.md) for the build and [design/](design/README.md) for the design. `input_docs/` is read-only.
+Sound level app for the Pebble Time 2 (C, `watch/`), with an Android companion in `android/` (Kotlin, Compose; built in small steps, see [design/09](design/09-phase2-steps.md)). See [README.md](README.md) for the build and [design/](design/README.md) for the design. `input_docs/` is read-only.
 
 ## Releases
 

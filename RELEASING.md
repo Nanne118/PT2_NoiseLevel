@@ -16,6 +16,10 @@ Release from `main`, after the pull request is merged. Merge with a **merge comm
 
 If only docs changed after the build the owner tested, release the tested build with `-Commit <hash>`. The script refuses when a later commit changes the watch app.
 
+## Android app
+
+The phone app follows the same rules, with its version in `android/app/build.gradle.kts` and its own [changelog](android/CHANGELOG.md). Install test builds with `.\scripts\install-apk.ps1`. There is no release script for it yet. The watch and phone versions move separately, but build numbers come from the same commit count.
+
 ## Changelog
 
 When committing a user-visible change, add a line under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md), written for the user rather than as a code description. The release script refuses to run when that section is empty. It uses the entries as release notes, then moves them under the new release's heading in its own commit.
