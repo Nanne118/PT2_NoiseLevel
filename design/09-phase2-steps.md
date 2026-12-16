@@ -4,8 +4,8 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 
 | Step | What | Status |
 |---|---|---|
-| 1 | **Live meter**: one screen, measures only while open | Built, waiting for the owner's phone test |
-| 2 | Measure in the background: foreground service with a notification and a Stop button | Next (proposed) |
+| 1 | **Live meter**: one screen, measures only while open | Done. Confirmed on the phone 2026-12-16 (build 13): quiet room, speech and typing stay OK, clapping shows Loud, measuring resumes after switching apps |
+| 2 | Measure in the background: foreground service with a notification and a Stop button | Next |
 | 3 | Store 1-second levels (Room) and show a history graph | |
 | 4 | Daily noise dose (NIOSH) and the 3-minute alert | |
 | 5 | Settings: custom limit, calibration offset | |
