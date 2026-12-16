@@ -12,3 +12,4 @@ Read [RELEASING.md](RELEASING.md) before building for the watch. In short: commi
 - If installing with `--phone` gives "Connection refused", the phone's developer connection is off. With the phone on USB, this starts it: `adb shell am broadcast -a coredevices.coreapp.DEV_CONNECTION -n coredevices.coreapp/coredevices.coreapp.debug.DevConnectionReceiver`
 - `level_calc`, `history` and `press_gate` stay free of `pebble.h` so they can be unit-tested with gcc.
 - The repository is public.
+- The owner likes to watch emulator tests: start the Android emulator with its window (AVD `DAGR_API_35`, without `-no-window`), pause between taps, and leave it open. `adb -e` is the emulator, `adb -d` the USB phone.
