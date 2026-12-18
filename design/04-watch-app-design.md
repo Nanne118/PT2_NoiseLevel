@@ -69,9 +69,9 @@ The handler does only integer work, a few dozen operations per sample. The docs 
 - The first 25 measured frames after a start use a plain average, and peak hold starts after them (2026-12-16). Otherwise a single loud first frame would set the level and peak in full.
 - Smoothing power instead of dB matches how sound level meters work: loud transients are not underweighted.
 
-### 3.4 Peak hold
-- `peak = max(peak, smoothed level)`, i.e. Lmax with the 0.5 s smoothing. Short bangs do not set the peak; it shows the loudest sustained level.
-- "Reset peak" (action menu, or a long press on SELECT) sets the peak back to the current smoothed level. Peak is kept while the mic is paused, and reset when the app restarts.
+### 3.4 Peak
+- The peak is the highest smoothed level (0.5 s) of the last minute (2026-12-18; before that, since the last reset, and one bump against the watch stayed the peak for good). Kept as 6 slots of 10 s, so it covers 50 to 60 s. Short bangs do not set the peak; it shows the loudest sustained level.
+- "Reset peak" (action menu, or a long press on SELECT) sets the peak back to the current smoothed level. Peak is kept while the mic is paused (up to a minute), and reset when the app restarts.
 
 ### 3.5 1-second Leq (logging)
 - Energy average over one **wall-clock second**: `Leq = 10·log10(Σ sumsq / Σ n)`. This averages power, not dB values.

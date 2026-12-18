@@ -1,0 +1,12 @@
+<!-- Five level bars inside the adaptive icon's safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#5BD975" android:pathData="M30,47h6v14h-6z" />
+    <path android:fillColor="#5BD975" android:pathData="M40.5,40h6v28h-6z" />
+    <path android:fillColor="#5BD975" android:pathData="M51,31h6v46h-6z" />
+    <path android:fillColor="#FFE08A" android:pathData="M61.5,37h6v34h-6z" />
+    <path android:fillColor="#FFE08A" android:pathData="M72,46h6v16h-6z" />
+</vector>

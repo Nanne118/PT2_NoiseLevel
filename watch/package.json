@@ -22,7 +22,8 @@
       "THRESHOLD_X10": 10,
       "CAL_OFFSET_X10": 11,
       "ALERT_ENABLED": 12,
-      "ALERT_MINUTES": 13
+      "ALERT_MINUTES": 13,
+      "CALIBRATED": 14
     },
     "companionApp": {
       "android": {

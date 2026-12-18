@@ -1,0 +1,54 @@
+# 09: Phase 2 in small steps (Android app)
+
+Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md). It is built in small steps, each usable on its own, with a review after each.
+
+| Step | What | Status |
+|---|---|---|
+| 1 | **Live meter**: one screen, measures only while open | Done. Confirmed on the phone 2026-12-16 (build 13): quiet room, speech and typing stay OK, clapping shows Loud, measuring resumes after switching apps |
+| 2 | Measure in the background: foreground service with a notification and a Stop button | Built 2026-12-18, runs on the real phone. The status bar chip shows on One UI 9 (confirmed by the owner, 2026-12-19). Open: a long run with the screen off. Battery use: later (R35) |
+| 3 | Store 1-second levels (Room) and show a graph of phone and watch | Both lines seen on the real phone, 2026-12-18. Open: filling in seconds measured out of range |
+| 4 | Daily noise dose (NIOSH) and the 3-minute alert | Dose built 2026-12-18, under the graph. It only covers time with Noise open until step 2 is done. Alert: not yet |
+| 5 | Settings: custom limit, calibration offset | |
+| 6 | **Watch link** (from Phase 3): show and store the watch's levels, open the watch app from the phone | Receiving and storing works on the real phone and watch, 2026-12-18 (build 20), also with the phone locked: one level per second. Shown next to the phone's level; "Open on the watch" works |
+| 7 | **Calibration link** (basic): send an offset to the watch and get it confirmed | Round trip works on the real phone and watch, 2026-12-18 (build 20): +1, -1, reset, and asking for the current offset. "Match to phone" applied +17.4 dB, the median of stored pairs that differed by -7 to +30 dB: the link works, but such a match is not trustworthy |
+
+## Step 1 design
+- `Microphone`: 48 kHz mono, 20 ms blocks. Uses `UNPROCESSED` when the phone offers it, otherwise `VOICE_RECOGNITION`.
+- `AWeighting`: three biquads, bilinear transform, 0 dB at 1 kHz. Unit-tested against the IEC 61672 class 1 tolerances from 31.5 Hz to 16 kHz. That covers the filter only, not the phone's microphone.
+- `LevelMeter`: same behaviour as the watch (0.5 s averaging of power, first 0.5 s after start ignored, plain average while warming up, 2 updates per second).
+- Level offset: nominal sensitivity from Android's compatibility definition (130 dB for unprocessed, 112.35 dB for voice recognition). Real phones differ by several dB, so the screen says "approximate".
+- Screen: level, bar with peak and limit, OK / Loud card (1 dB hysteresis), reset peak, limit 80 / 85. Only the limit is stored.
+- No internet permission. Audio is never stored or sent.
+- Build tools and library versions were the same as in DAGR until step 6; PebbleKit needs newer ones.
+
+## Steps 3 and 6 design (2026-12-18)
+- `WatchListenerService` is started by the Pebble app, also when Noise is closed on the phone. It acks only after the level is stored.
+- Live messages and the watch's log both go into the `samples` table; its key (source, second) drops the second copy.
+- `SecondAverager` gives the phone the same wall-clock seconds as the watch, so both lines share one time axis.
+- The graph has its own tab with ranges of 1, 5, 10 and 20 minutes (owner's choice, 2026-12-18; first 1 hour and 24 hours). 10 and 20 minutes average the energy per bucket of 2 and 5 s. Lines break where data is missing.
+- The graph is a plain Compose Canvas instead of Vico (06): two lines with gaps need little code.
+- The watch level is marked "dB", not "dBA": the watch cuts low tones but does not A-weight.
+- The database is excluded from cloud backup, so levels do not leave the phone by themselves.
+- Not done: the phone does not push its own limit to the watch. It does take over a limit chosen on the watch.
+
+## Step 2 design: background (2026-12-18)
+- `NoiseMeter` (one per app) measures while the app is on screen or `MeasureService` runs, so switching between the two leaves no gap.
+- `MeasureService` is a foreground service of type microphone. Android only lets it use the microphone when it is started from the screen, so it does not come back by itself after a restart of the phone.
+- It never measures unseen: the notification has a Stop button, and swiping it away stops the service.
+- The notification asks to be a Live Update (Android 16+, "promoted ongoing"): a chip in the status bar with the level. Needs an ongoing notification with a title, a standard style, no custom views and a channel above "min". Samsung and the user decide whether it is shown.
+- The chip works on the real phone (One UI 9, Android 17) with only the standard Android request. Other developers report that some Samsung phones need the developer option "Live notifications for all apps".
+- Battery: no notification updates while the screen is off, and levels are written every 30 s instead of every second. Recording itself keeps the processor awake; measuring only part of every minute would save more but would miss sound.
+- Levels older than 7 days are moved into daily summaries, at start and then every hour (owner's choice, 2026-12-19). Measuring all day adds about 86,400 rows a day. - Daily summaries (`day_levels`): seconds per whole dB, per day and source. Average, dose and time above any limit follow from it, to within the rounding. Summarising and deleting is one transaction, so every second is counted once. Recent days are not in it yet: the month and year views (R12) have to add the last 7 days from `samples`.
+
+## Step 4 design: dose (2026-12-18)
+- NIOSH as in 06: 8 h at 85 dBA, 3 dB exchange rate, from 80 dBA. The day starts at midnight, local time.
+- Phone data only. The watch is not A-weighted, and one bumped second at 118 dB would use 7% of the day.
+- The user's limit sets "time above your limit" (with its average level), not the dose: a high limit must not hide exposure.
+- Time left = the unused part of the dose at the average level of the last minute. Rounded, and not shown below 80 dBA.
+
+## Step 7 design (2026-12-18)
+- Goal for now: prove that data goes both ways. The calibration method itself stays simple.
+- The watch reports its offset when its app opens and after every calibration message. The phone shows only that report. An AppMessage "success" means delivered, not applied.
+- Reset is a separate key (`CALIBRATED` = 0), because sending the default value would still count as calibrated.
+- "Match to phone" uses the median difference over at least 20 shared seconds above 60 dBA (R26). Only seconds of the last minute, measured with the current offset, count. It refuses when the difference varies by more than 2 dB (10th to 90th percentile); the bad match of 2026-12-18 had 2.5 to 17 dB. Nothing is changed without a tap.
+- Limits: the phone is itself uncalibrated, and it measures dBA while the watch does not A-weight, so the difference depends on the kind of sound. To do: calibrate the phone against a reference meter first, then match with a suitable sound such as pink noise.
