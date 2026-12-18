@@ -1,0 +1,41 @@
+package io.github.nanne118.noise_android.data
+
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.RoomDatabase
+
+const val PHONE = "phone"
+const val WATCH = "watch"
+
+/**
+ * The average level (Leq) over one second. [timestamp] is the start of that second in unix time.
+ * One value per source per second: the watch may deliver the same second twice, live and from its
+ * log, and the primary key makes the second copy harmless.
+ */
+@Entity(tableName = "samples", primaryKeys = ["source", "timestamp"])
+data class Sample(
+    val source: String,
+    val timestamp: Long,
+    /** dB x 10, as in docs/protocol.md */
+    @ColumnInfo(name = "db_x10") val dbX10: Int,
+)
+
+@Dao
+interface SampleDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(samples: List<Sample>)
+
+    // Per source, so that the primary key serves as the index.
+    @Query("SELECT * FROM samples WHERE source = :source AND timestamp >= :from ORDER BY timestamp")
+    suspend fun since(source: String, from: Long): List<Sample>
+}
+
+@Database(entities = [Sample::class], version = 1, exportSchema = false)
+abstract class NoiseDatabase : RoomDatabase() {
+    abstract fun samples(): SampleDao
+}

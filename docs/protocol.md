@@ -33,7 +33,7 @@ Rules:
 - Conflicts: last write wins. When the watch app opens, the phone pushes its settings (Phase 3, `onAppOpened`), unless the watch has an unsent change, which it sends first.
 - Phone → watch: a message may hold any subset of the setting keys. The watch checks ranges (threshold 30.0–130.0 dB, offset 0.0–200.0 dB), saves with `persist_write_int`, and applies the change immediately. Out-of-range values are ignored.
 - Ack: the phone acks every watch message (PebbleKit Android 2: return `ReceiveResult.Ack` from `onMessageReceived`).
-- Width note: if PebbleKit Android 2 cannot read or write int16, both sides switch to int32 for these keys. That is still to be checked in Phase 3, and the protocol version stays 1.
+- Width note: PebbleKit Android 2 can send every integer width. Everything it receives arrives as `Int32` or `UInt32`, whatever the watch wrote, so the phone must accept both (checked in the 1.3.2 source, 2026-12-18).
 
 ## 3. DataLogging
 
@@ -54,7 +54,7 @@ typedef struct __attribute__((packed)) {
 } DbLogItem;            // sizeof == 6
 ```
 
-Phone handling: parse `data.size / 6` items and insert each as `(source='watch', timestamp, db_x10)` with `INSERT OR IGNORE`. Return `Ack` only after the DB transaction commits, and `Nack` if it fails.
+Phone handling: parse `data.size / 6` items and insert each as `(source='watch', timestamp, db_x10)` with `INSERT OR IGNORE`. Live messages are stored the same way, so the graph does not have to wait for the log; both copies of a second have the same timestamp and value, so one is dropped. Return `Ack` only after the DB transaction commits, and `Nack` if it fails.
 
 Calibration semantics: `db_x10` uses the offset that was **active on the watch at that time**. If the offset changes later, old values are not changed.
 

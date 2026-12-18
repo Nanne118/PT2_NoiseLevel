@@ -46,9 +46,18 @@ class MainActivity : ComponentActivity() {
             }
 
             val state by viewModel.state.collectAsStateWithLifecycle()
+            val watch by viewModel.watch.collectAsStateWithLifecycle()
+            val chart by viewModel.chart.collectAsStateWithLifecycle()
             NoiseTheme {
                 if (allowed) {
-                    MeterScreen(state, viewModel::setLimit, viewModel::resetPeak, viewModel::start)
+                    MeterScreen(
+                        state, watch, chart,
+                        onLimit = viewModel::setLimit,
+                        onResetPeak = viewModel::resetPeak,
+                        onRetry = viewModel::start,
+                        onRange = viewModel::setRange,
+                        onOpenWatch = viewModel::openWatchApp,
+                    )
                 } else {
                     PermissionScreen(
                         refused = refused,

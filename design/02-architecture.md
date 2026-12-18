@@ -28,7 +28,7 @@
                                                               │
 ┌──────────────────────────── Android phone ──────────────────┼─────────┐
 │  PebbleListenerService (PebbleKit Android 2)  ◄─────────────┘         │
-│     onMessageReceived → LiveWatchState (in-memory flow)               │
+│     onMessageReceived → WatchLink (state) + samples                   │
 │     onDataLogReceived → SampleRepository.insertWatch (idempotent)     │
 │                                                                       │
 │  MeasureService (FGS type=microphone)                                 │
@@ -47,7 +47,7 @@
 |---|---|---|
 | Durable vs live path | DataLogging is the record. AppMessage is only for the live display | DataLogging buffers across disconnects. AppMessage drops quietly when busy. Without two paths, every outbox failure would need its own retry |
 | Timestamps | Watch stamps every 1 s value with `time()` (UTC unix seconds) at the wall-clock second boundary | Gives unique, idempotent keys on the phone. Phone and watch data line up on the same second grid |
-| Phone dedupe | `UNIQUE(source, timestamp)` with `INSERT OR IGNORE` | PebbleKit 2 can resend DataLog batches. A value arriving by both AppMessage and DataLog is stored once. The AppMessage copy is never stored (live only) |
+| Phone dedupe | `UNIQUE(source, timestamp)` with `INSERT OR IGNORE` | PebbleKit 2 can resend DataLog batches. A value arriving by both AppMessage and DataLog is stored once. Since 2026-12-18 the AppMessage copy is stored too, so the watch line in the graph is live; the log later fills the gaps |
 | Watch DSP | Integer and fixed-point only, no libm | Uses little CPU and battery, and avoids the libm availability question |
 | Watch weighting | Z above 150 Hz: 2nd-order high-pass at 150 Hz, relative to full scale | Added 2026-12-11 against handling noise. Cuts less than A-weighting at every frequency (errs high). Full A-weighting on the watch is a possible later addition (about 3 biquads × 16 k samples/s) |
 | Calibration | One dB offset per source, set on the phone and pushed to the watch | Simple. The watch shows "uncalibrated" until an offset has been received |
