@@ -6,7 +6,7 @@ User-visible changes of the phone app. The watch app has its own [CHANGELOG.md](
 
 - First version: shows the sound level around you in dBA, with a level bar, peak, and an OK / Loud card against a limit of 80 or 85 dBA.
 - Shows the watch's level in a smaller, orange bar under the phone's while Noise is open on the watch, with a button to open it there.
-- Two tabs at the bottom: Meter and Graph.
+- Three tabs at the bottom: Meter, Graph and Settings (limit, watch calibration, build number).
 - Graph of phone and watch levels over the last 1, 5, 10 or 20 minutes. Touch it to read a moment in the past. What the watch measured without the phone nearby is added later.
 - Basic watch calibration: change the watch's offset by 1 dB, match it to the phone, or reset it. The app shows the offset the watch confirms.
 - A limit chosen on the watch is taken over by the phone.

@@ -56,19 +56,23 @@ class MainActivity : ComponentActivity() {
                         when (tab) {
                             Tab.METER -> MeterScreen(
                                 state, watch,
-                                onLimit = viewModel::setLimit,
                                 onResetPeak = viewModel::resetPeak,
                                 onRetry = viewModel::start,
                                 onOpenWatch = viewModel::openWatchApp,
-                                onAdjustWatch = viewModel::adjustWatch,
-                                onMatchWatch = { viewModel.matchWatchToPhone() },
-                                onResetWatch = viewModel::resetWatchCalibration,
                             )
                             Tab.GRAPH -> {
                                 // Collected only here, so the database is not read for a hidden graph.
                                 val chart by viewModel.chart.collectAsStateWithLifecycle()
                                 GraphScreen(chart, state.limitDb, viewModel::setRange)
                             }
+                            Tab.SETTINGS -> SettingsScreen(
+                                state.limitDb, watch,
+                                onLimit = viewModel::setLimit,
+                                onOpenWatch = viewModel::openWatchApp,
+                                onAdjustWatch = viewModel::adjustWatch,
+                                onMatchWatch = { viewModel.matchWatchToPhone() },
+                                onResetWatch = viewModel::resetWatchCalibration,
+                            )
                         }
                     }
                 } else {
