@@ -1,14 +1,15 @@
 package io.github.nanne118.noise_android.data
 
+import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.pow
 
-/** [seconds] shown; one point per [bucket] seconds (a screen has no room for 86,400 points). */
+/** [seconds] shown; one point per [bucket] seconds, so that the longer lines stay readable. */
 enum class ChartRange(val label: String, val seconds: Long, val bucket: Long, val refreshMs: Long) {
     MINUTE("1 min", 60, 1, 1_000),
     MINUTES_5("5 min", 300, 1, 1_000),
-    HOUR("1 hour", 3_600, 10, 5_000),
-    DAY("24 hours", 86_400, 240, 30_000),
+    MINUTES_10("10 min", 600, 2, 2_000),
+    MINUTES_20("20 min", 1_200, 5, 5_000),
 }
 
 data class Point(val time: Long, val db: Double)
@@ -29,6 +30,13 @@ fun toBuckets(samples: List<Sample>, bucket: Long): List<Point> =
     samples.groupBy { it.timestamp / bucket * bucket }.map { (time, group) ->
         Point(time, 10 * log10(group.sumOf { 10.0.pow(it.dbX10 / 100.0) } / group.size))
     }
+
+/**
+ * The level at [time], or null if there is none near it. A point carries the start time of its
+ * bucket and the watch's levels arrive a second or two late, hence bucket + 3.
+ */
+fun levelAt(points: List<Point>, time: Long, bucket: Long): Double? =
+    points.minByOrNull { abs(it.time - time) }?.takeIf { abs(it.time - time) <= bucket + 3 }?.db
 
 /** Splits where data is missing. A second or two may be lost on the way from the watch. */
 fun splitAtGaps(points: List<Point>, bucket: Long): List<List<Point>> {

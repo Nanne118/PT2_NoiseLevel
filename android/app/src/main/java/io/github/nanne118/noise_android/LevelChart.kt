@@ -42,22 +42,21 @@ import androidx.compose.ui.unit.sp
 import io.github.nanne118.noise_android.data.ChartData
 import io.github.nanne118.noise_android.data.ChartRange
 import io.github.nanne118.noise_android.data.Point
+import io.github.nanne118.noise_android.data.levelAt
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
 // Blue and orange stay apart for colour-blind eyes, and neither is used for OK or Loud.
 private val PhoneLine = Color(0xFF338CED)
-private val WatchLine = Color(0xFFE76624)
+internal val WatchLine = Color(0xFFE76624)
 private val Grid = Color(0xFF2A2D30)
 private val Ink = Color(0xFFB0B4B8)
 
-private val WithSeconds = DateTimeFormatter.ofPattern("HH:mm:ss")
-private val WithoutSeconds = DateTimeFormatter.ofPattern("HH:mm")
+private val Clock = DateTimeFormatter.ofPattern("HH:mm:ss")
 
 /** Whole tens around the data and the limit, so that the axis does not move with every sound. */
 fun chartBounds(levels: List<Double>, limitDb: Int): ClosedFloatingPointRange<Double> {
@@ -87,16 +86,12 @@ fun LevelChart(chart: ChartData, limitDb: Int, onRange: (ChartRange) -> Unit) = 
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Without a touch, the newest point, unless that source stopped. A point carries the start
-        // time of its bucket, so the bucket still being filled is at most one bucket old.
-        fun value(points: List<Point>): String {
-            val time = moment ?: (chart.from + range.seconds)
-            return points.minByOrNull { abs(it.time - time) }
-                ?.takeIf { abs(it.time - time) <= maxOf(range.bucket, 4) }?.db?.roundToInt()?.toString() ?: "--"
-        }
+        // Without a touch, the newest level.
+        fun value(points: List<Point>): String =
+            levelAt(points, moment ?: (chart.from + range.seconds), range.bucket)?.roundToInt()?.toString() ?: "--"
         Legend(PhoneLine, "Phone ${value(phone)} dBA")
         Legend(WatchLine, "Watch ${value(watch)} dB")
-        Text(moment?.let { time(it, range) } ?: if (range.bucket > 1) "Latest average" else "Now", color = Ink)
+        Text(moment?.let(::clock) ?: if (range.bucket > 1) "Latest average" else "Now", color = Ink)
     }
 
     val measurer = rememberTextMeasurer()
@@ -109,7 +104,7 @@ fun LevelChart(chart: ChartData, limitDb: Int, onRange: (ChartRange) -> Unit) = 
             else "$name ${points.minOf { it.db }.roundToInt()} to ${points.maxOf { it.db }.roundToInt()} decibels"
         }
     Canvas(
-        Modifier.fillMaxWidth().height(220.dp)
+        Modifier.fillMaxWidth().height(320.dp)
             .semantics { contentDescription = description }
             .pointerInput(Unit) {
                 fun select(x: Float) {
@@ -144,7 +139,7 @@ fun LevelChart(chart: ChartData, limitDb: Int, onRange: (ChartRange) -> Unit) = 
         }
         for (part in 0..2) {
             val time = chart.from + range.seconds * part / 2
-            val label = measurer.measure(time(time, range), labelStyle)
+            val label = measurer.measure(clock(time), labelStyle)
             val start = (x(time) - label.size.width / 2).coerceIn(left, size.width - label.size.width)
             drawText(label, topLeft = Offset(start, bottom + 4.dp.toPx()))
         }
@@ -172,16 +167,13 @@ fun LevelChart(chart: ChartData, limitDb: Int, onRange: (ChartRange) -> Unit) = 
         moment?.let { drawLine(Color.White, Offset(x(it), 0f), Offset(x(it), bottom), 1.dp.toPx()) }
     }
     if (range.bucket > 1) {
-        val length = if (range.bucket < 60) "${range.bucket} seconds" else "${range.bucket / 60} minutes"
-        Text("Average per $length: short peaks are flattened.", color = Ink, style = MaterialTheme.typography.bodySmall)
+        Text("Average per ${range.bucket} seconds: short peaks are flattened.", color = Ink, style = MaterialTheme.typography.bodySmall)
     }
 }
 
 private const val AXIS_WIDTH = 32
 
-private fun time(seconds: Long, range: ChartRange): String =
-    (if (range.seconds <= 300) WithSeconds else WithoutSeconds)
-        .format(Instant.ofEpochSecond(seconds).atZone(ZoneId.systemDefault()))
+private fun clock(seconds: Long): String = Clock.format(Instant.ofEpochSecond(seconds).atZone(ZoneId.systemDefault()))
 
 @Composable
 private fun Legend(color: Color, text: String) = Row(

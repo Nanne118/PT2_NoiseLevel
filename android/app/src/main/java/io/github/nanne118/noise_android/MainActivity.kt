@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -47,20 +48,29 @@ class MainActivity : ComponentActivity() {
 
             val state by viewModel.state.collectAsStateWithLifecycle()
             val watch by viewModel.watch.collectAsStateWithLifecycle()
-            val chart by viewModel.chart.collectAsStateWithLifecycle()
+            var tab by rememberSaveable { mutableStateOf(Tab.METER) }
             NoiseTheme {
                 if (allowed) {
-                    MeterScreen(
-                        state, watch, chart,
-                        onLimit = viewModel::setLimit,
-                        onResetPeak = viewModel::resetPeak,
-                        onRetry = viewModel::start,
-                        onRange = viewModel::setRange,
-                        onOpenWatch = viewModel::openWatchApp,
-                        onAdjustWatch = viewModel::adjustWatch,
-                        onMatchWatch = { viewModel.matchWatchToPhone() },
-                        onResetWatch = viewModel::resetWatchCalibration,
-                    )
+                    BackHandler(tab != Tab.METER) { tab = Tab.METER }
+                    Tabs(tab, { tab = it }) {
+                        when (tab) {
+                            Tab.METER -> MeterScreen(
+                                state, watch,
+                                onLimit = viewModel::setLimit,
+                                onResetPeak = viewModel::resetPeak,
+                                onRetry = viewModel::start,
+                                onOpenWatch = viewModel::openWatchApp,
+                                onAdjustWatch = viewModel::adjustWatch,
+                                onMatchWatch = { viewModel.matchWatchToPhone() },
+                                onResetWatch = viewModel::resetWatchCalibration,
+                            )
+                            Tab.GRAPH -> {
+                                // Collected only here, so the database is not read for a hidden graph.
+                                val chart by viewModel.chart.collectAsStateWithLifecycle()
+                                GraphScreen(chart, state.limitDb, viewModel::setRange)
+                            }
+                        }
+                    }
                 } else {
                     PermissionScreen(
                         refused = refused,

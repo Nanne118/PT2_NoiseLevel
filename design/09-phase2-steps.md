@@ -25,7 +25,7 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 - `WatchListenerService` is started by the Pebble app, also when Noise is closed on the phone. It acks only after the level is stored.
 - Live messages and the watch's log both go into the `samples` table; its key (source, second) drops the second copy.
 - `SecondAverager` gives the phone the same wall-clock seconds as the watch, so both lines share one time axis.
-- Longer ranges average the energy per bucket (10 s for an hour, 4 min for a day). Lines break where data is missing.
+- The graph has its own tab with ranges of 1, 5, 10 and 20 minutes (owner's choice, 2026-12-18; first 1 hour and 24 hours). 10 and 20 minutes average the energy per bucket of 2 and 5 s. Lines break where data is missing.
 - The graph is a plain Compose Canvas instead of Vico (06): two lines with gaps need little code.
 - The watch level is marked "dB", not "dBA": the watch cuts low tones but does not A-weight.
 - The database is excluded from cloud backup, so levels do not leave the phone by themselves.
