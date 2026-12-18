@@ -42,6 +42,7 @@ data class MeterState(
 )
 
 data class WatchView(
+    val appOpen: Boolean = false,
     val live: Boolean = false,
     val levelDb: Double? = null,
     val peakDb: Double? = null,
@@ -75,7 +76,7 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
     val watch = combine(link.state, request, ticker) { state, request, _ ->
         val live = state.isLive()
         WatchView(
-            live, state.levelDb.takeIf { live }, state.peakDb.takeIf { live },
+            state.appOpen, live, state.levelDb.takeIf { live }, state.peakDb.takeIf { live },
             request.busy, request.message, state.offsetDb, state.calibrated,
             if (live) compareSince(maxOf(state.offsetSince, now() - 300)) else Comparison(),
         )
