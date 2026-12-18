@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
@@ -68,9 +67,11 @@ fun chartBounds(levels: List<Double>, limitDb: Int): ClosedFloatingPointRange<Do
 /**
  * Phone and watch on one time axis. Drawn on a Canvas, like the level bar: two lines with gaps are
  * little code, and a chart library would be one more thing to keep up to date.
+ * The graph takes the height that [modifier] leaves after the rest.
  */
 @Composable
-fun LevelChart(chart: ChartData, limitDb: Int, onRange: (ChartRange) -> Unit) = Column(
+fun LevelChart(chart: ChartData, limitDb: Int, modifier: Modifier, onRange: (ChartRange) -> Unit) = Column(
+    modifier,
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     val range = chart.range
@@ -104,7 +105,7 @@ fun LevelChart(chart: ChartData, limitDb: Int, onRange: (ChartRange) -> Unit) = 
             else "$name ${points.minOf { it.db }.roundToInt()} to ${points.maxOf { it.db }.roundToInt()} decibels"
         }
     Canvas(
-        Modifier.fillMaxWidth().height(320.dp)
+        Modifier.fillMaxWidth().weight(1f)
             .semantics { contentDescription = description }
             .pointerInput(Unit) {
                 fun select(x: Float) {
@@ -166,9 +167,11 @@ fun LevelChart(chart: ChartData, limitDb: Int, onRange: (ChartRange) -> Unit) = 
         drawText(limit, topLeft = limitAt)
         moment?.let { drawLine(Color.White, Offset(x(it), 0f), Offset(x(it), bottom), 1.dp.toPx()) }
     }
-    if (range.bucket > 1) {
-        Text("Average per ${range.bucket} seconds: short peaks are flattened.", color = Ink, style = MaterialTheme.typography.bodySmall)
-    }
+    // Always there, so that the graph does not change size with the range.
+    Text(
+        if (range.bucket > 1) "Average per ${range.bucket} seconds" else "Average per second",
+        color = Ink, style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 private const val AXIS_WIDTH = 32

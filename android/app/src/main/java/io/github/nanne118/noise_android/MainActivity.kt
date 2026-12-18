@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -39,11 +40,17 @@ class MainActivity : ComponentActivity() {
                 refused = !granted
             }
 
-            // Measure only while the app is on screen.
+            // Asked when it is first needed. Measuring works without it, but then there is no
+            // notification to show it.
+            val askNotifications = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { MeasureService.start(this) }
+
+            // Measure while the app is on screen. MeasureService takes care of the background.
             LifecycleStartEffect(allowed) {
                 allowed = micAllowed() // may have changed in the system settings
-                if (allowed) viewModel.start()
-                onStopOrDispose { viewModel.stop() }
+                if (allowed) viewModel.setVisible(true)
+                onStopOrDispose { viewModel.setVisible(false) }
             }
 
             val state by viewModel.state.collectAsStateWithLifecycle()
@@ -57,8 +64,15 @@ class MainActivity : ComponentActivity() {
                             Tab.METER -> MeterScreen(
                                 state, watch,
                                 onResetPeak = viewModel::resetPeak,
-                                onRetry = viewModel::start,
+                                onRetry = viewModel::retry,
                                 onOpenWatch = viewModel::openWatchApp,
+                                onBackground = { on ->
+                                    when {
+                                        !on -> MeasureService.stop(this)
+                                        mayNotify() -> MeasureService.start(this)
+                                        else -> askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                },
                             )
                             Tab.GRAPH -> {
                                 // Collected only here, so the database is not read for a hidden graph.
@@ -89,6 +103,9 @@ class MainActivity : ComponentActivity() {
 
     private fun micAllowed() =
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun mayNotify() = Build.VERSION.SDK_INT < 33 ||
+        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     private fun openAppSettings() = startActivity(
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
