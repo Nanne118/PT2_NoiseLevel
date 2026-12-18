@@ -3,21 +3,29 @@ package io.github.nanne118.noise_android
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -28,7 +36,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nanne118.noise_android.data.COMPARE_MIN_DB
@@ -55,6 +65,36 @@ fun NoiseTheme(content: @Composable () -> Unit) = MaterialTheme(
     Surface(Modifier.fillMaxSize(), content = content)
 }
 
+enum class Tab(val label: String, val icon: Int) {
+    METER("Meter", R.drawable.ic_tab_meter),
+    GRAPH("Graph", R.drawable.ic_tab_graph),
+}
+
+/** The bottom tabs, with [content] above them. */
+@Composable
+fun Tabs(selected: Tab, onSelect: (Tab) -> Unit, content: @Composable () -> Unit) = Scaffold(
+    bottomBar = {
+        NavigationBar {
+            for (tab in Tab.entries) {
+                NavigationBarItem(
+                    tab == selected, { onSelect(tab) },
+                    icon = { Icon(painterResource(tab.icon), contentDescription = null) }, // the label says it
+                    label = { Text(tab.label) },
+                )
+            }
+        }
+    },
+    contentWindowInsets = WindowInsets.safeDrawing,
+) { padding ->
+    // Consumed, so that Page does not leave room for the system bars a second time.
+    Box(Modifier.padding(padding).consumeWindowInsets(padding)) { content() }
+}
+
+@Composable
+fun GraphScreen(chart: ChartData, limitDb: Int, onRange: (ChartRange) -> Unit) = Page {
+    LevelChart(chart, limitDb, onRange)
+}
+
 @Composable
 private fun Page(content: @Composable () -> Unit) = Column(
     Modifier
@@ -70,9 +110,9 @@ private fun Page(content: @Composable () -> Unit) = Column(
 
 @Composable
 fun MeterScreen(
-    state: MeterState, watch: WatchView, chart: ChartData,
+    state: MeterState, watch: WatchView,
     onLimit: (Int) -> Unit, onResetPeak: () -> Unit, onRetry: () -> Unit,
-    onRange: (ChartRange) -> Unit, onOpenWatch: () -> Unit,
+    onOpenWatch: () -> Unit,
     onAdjustWatch: (Double) -> Unit, onMatchWatch: () -> Unit, onResetWatch: () -> Unit,
 ) = Page {
     Row {
@@ -82,12 +122,17 @@ fun MeterScreen(
         )
         Text(" dBA", Modifier.alignByBaseline(), fontSize = 32.sp, fontWeight = FontWeight.Bold)
     }
-    LevelBar(state)
+    Column {
+        LevelBar(state.levelDb, state.peakDb, state.limitDb, if (state.loud) Loud else Ok, 44.dp)
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            Text("$BAR_MIN", color = Color.Gray)
+            Text("$BAR_MAX", color = Color.Gray)
+        }
+    }
+    WatchLevel(watch, state.limitDb, onOpenWatch)
     StatusCard(state)
     if (state.error != null) Button(onRetry) { Text("Try again") }
 
-    WatchCard(watch, onOpenWatch)
-    LevelChart(chart, state.limitDb, onRange)
     if (watch.appOpen && watch.offsetDb != null) {
         CalibrationCard(watch, watch.offsetDb, onAdjustWatch, onMatchWatch, onResetWatch)
     }
@@ -108,7 +153,7 @@ fun MeterScreen(
     }
     Spacer(Modifier.height(8.dp))
     Text(
-        "Approximate: this phone's microphone is not calibrated yet. " +
+        "Approximate: this phone's microphone is not calibrated yet. Deep sounds read higher on the watch. " +
             "Noise measures only while it is open. It keeps one level per second on this phone for " +
             "the graph. Audio is never stored or sent.\n\n" +
             "${BuildConfig.VERSION_NAME} build ${BuildConfig.VERSION_CODE} (${BuildConfig.GIT_COMMIT})",
@@ -116,27 +161,24 @@ fun MeterScreen(
     )
 }
 
+/**
+ * The watch's level under the phone's, on the same scale so that the two can be compared. Smaller
+ * and in the watch's colour from the graph, so that it is clear which one is the phone.
+ */
 @Composable
-private fun WatchCard(watch: WatchView, onOpenWatch: () -> Unit) = Column(
-    Modifier.fillMaxWidth().background(Card, RoundedCornerShape(20.dp)).padding(20.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
+private fun WatchLevel(watch: WatchView, limitDb: Int, onOpenWatch: () -> Unit) = Column(
+    verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text("Watch", style = MaterialTheme.typography.titleLarge)
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        Text("Watch", Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium)
         // "dB", not "dBA": the watch only cuts the lowest tones, it does not A-weight.
-        if (watch.live) {
-            Text(
-                "${watch.levelDb?.roundToInt()} dB",
-                style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-            )
-        }
-    }
-    if (watch.live) {
         Text(
-            "Peak ${watch.peakDb?.roundToInt() ?: "--"} dB. Deep sounds read higher than on the phone.",
-            color = Color.Gray,
+            "${watch.levelDb?.roundToInt() ?: "--"} dB",
+            Modifier.alignByBaseline(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
         )
-    } else {
+    }
+    LevelBar(watch.levelDb, watch.peakDb, limitDb, WatchLine, 22.dp)
+    if (!watch.live) {
         // A notification over the app takes the microphone away from it.
         val reason = if (watch.appOpen) {
             "Noise is open on the watch but not measuring. Something may be in front of it: press BACK on the watch."
@@ -144,7 +186,7 @@ private fun WatchCard(watch: WatchView, onOpenWatch: () -> Unit) = Column(
             watch.message ?: "Not measuring. Noise has to be open on the watch."
         }
         Text(reason, color = Color.Gray)
-        Button(onOpenWatch, enabled = !watch.busy) {
+        OutlinedButton(onOpenWatch, enabled = !watch.busy) {
             Text(if (watch.busy) "Opening..." else "Open on the watch")
         }
     }
@@ -181,12 +223,11 @@ private fun CalibrationCard(
 }
 
 @Composable
-private fun LevelBar(state: MeterState) = Column {
-    val lit = if (state.loud) Loud else Ok
-    Canvas(Modifier.fillMaxWidth().height(44.dp)) {
+private fun LevelBar(levelDb: Double?, peakDb: Double?, limitDb: Int, lit: Color, height: Dp) =
+    Canvas(Modifier.fillMaxWidth().height(height)) {
         val pitch = size.width / SEGMENTS
         fun fraction(db: Double) = ((db - BAR_MIN) / (BAR_MAX - BAR_MIN)).coerceIn(0.0, 1.0)
-        val litCount = state.levelDb?.let { (fraction(it) * SEGMENTS).roundToInt() } ?: 0
+        val litCount = levelDb?.let { (fraction(it) * SEGMENTS).roundToInt() } ?: 0
         for (i in 0 until SEGMENTS) {
             drawRoundRect(
                 if (i < litCount) lit else Unlit,
@@ -198,14 +239,9 @@ private fun LevelBar(state: MeterState) = Column {
             color, Offset((fraction(db).toFloat() * size.width - width / 2).coerceIn(0f, size.width - width), 0f),
             Size(width, size.height),
         )
-        marker(state.limitDb.toDouble(), Loud, 1.5.dp.toPx())
-        state.peakDb?.let { marker(it, Color.White, 4.dp.toPx()) }
+        marker(limitDb.toDouble(), Loud, 1.5.dp.toPx())
+        peakDb?.let { marker(it, Color.White, height.toPx() / 11) }
     }
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        Text("$BAR_MIN", color = Color.Gray)
-        Text("$BAR_MAX", color = Color.Gray)
-    }
-}
 
 @Composable
 private fun StatusCard(state: MeterState) {

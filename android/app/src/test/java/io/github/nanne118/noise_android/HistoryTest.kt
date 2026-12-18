@@ -6,6 +6,7 @@ import io.github.nanne118.noise_android.data.Point
 import io.github.nanne118.noise_android.data.Sample
 import io.github.nanne118.noise_android.data.WATCH
 import io.github.nanne118.noise_android.data.compare
+import io.github.nanne118.noise_android.data.levelAt
 import io.github.nanne118.noise_android.data.splitAtGaps
 import io.github.nanne118.noise_android.data.toBuckets
 import io.github.nanne118.noise_android.watch.WatchProtocol
@@ -40,6 +41,15 @@ class HistoryTest {
         assertEquals(listOf(2, 1), lengths(1, 1, 2, 6))
         assertEquals(listOf(2, 1), lengths(10, 10, 20, 40))
         assertEquals(emptyList<Int>(), lengths(1))
+    }
+
+    @Test
+    fun levelAtNeedsAPointNearby() {
+        val points = listOf(Point(100, 50.0), Point(105, 60.0))
+        assertEquals(50.0, levelAt(points, 102, 5)!!, 0.0)
+        assertEquals(60.0, levelAt(points, 113, 5)!!, 0.0)
+        assertNull(levelAt(points, 114, 5)) // that source stopped: not "latest"
+        assertNull(levelAt(emptyList(), 100, 5))
     }
 
     @Test
