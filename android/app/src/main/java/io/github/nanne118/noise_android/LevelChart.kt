@@ -91,7 +91,7 @@ fun LevelChart(chart: ChartData, limitDb: Int, onRange: (ChartRange) -> Unit) = 
             levelAt(points, moment ?: (chart.from + range.seconds), range.bucket)?.roundToInt()?.toString() ?: "--"
         Legend(PhoneLine, "Phone ${value(phone)} dBA")
         Legend(WatchLine, "Watch ${value(watch)} dB")
-        Text(moment?.let(::clock) ?: if (range.bucket > 1) "Latest average" else "Now", color = Ink)
+        Text(moment?.let(::clock) ?: if (range.bucket > 1) "Latest" else "Now", color = Ink)
     }
 
     val measurer = rememberTextMeasurer()
