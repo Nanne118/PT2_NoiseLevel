@@ -10,7 +10,7 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 | 4 | Daily noise dose (NIOSH) and the 3-minute alert | |
 | 5 | Settings: custom limit, calibration offset | |
 | 6 | **Watch link** (from Phase 3): show and store the watch's levels, open the watch app from the phone | In progress |
-| 7 | **Calibration link** (basic): send an offset to the watch and get it confirmed | Next |
+| 7 | **Calibration link** (basic): send an offset to the watch and get it confirmed | In progress |
 
 ## Step 1 design
 - `Microphone`: 48 kHz mono, 20 ms blocks. Uses `UNPROCESSED` when the phone offers it, otherwise `VOICE_RECOGNITION`.
@@ -30,3 +30,10 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 - The watch level is marked "dB", not "dBA": the watch cuts low tones but does not A-weight.
 - The database is excluded from cloud backup, so levels do not leave the phone by themselves.
 - Not done: the phone does not push its own limit to the watch. It does take over a limit chosen on the watch.
+
+## Step 7 design (2026-12-18)
+- Goal for now: prove that data goes both ways. The calibration method itself stays simple.
+- The watch reports its offset when its app opens and after every calibration message. The phone shows only that report. An AppMessage "success" means delivered, not applied.
+- Reset is a separate key (`CALIBRATED` = 0), because sending the default value would still count as calibrated.
+- "Match to phone" uses the median difference over at least 20 shared seconds above 60 dBA (R26). Only seconds measured with the current offset count. Nothing is changed without a tap.
+- Limits: the phone is itself uncalibrated, and it measures dBA while the watch does not A-weight, so the difference depends on the kind of sound. To do: calibrate the phone against a reference meter first, then match with a suitable sound such as pink noise.

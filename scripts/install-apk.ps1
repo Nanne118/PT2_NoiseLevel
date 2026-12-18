@@ -20,6 +20,8 @@ try {
     }
     Invoke-Checked 'Gradle build' { .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest --console=plain -q }
     # -d: the USB phone, also when an emulator is running
+    # Close Noise first: Android restarts an open app after an update, which collides with the launch below.
+    adb -d shell am force-stop io.github.nanne118.noise_android
     Invoke-Checked 'adb install' { adb -d install -r app\build\outputs\apk\debug\app-debug.apk }
     Invoke-Checked 'launch app' { adb -d shell am start -n io.github.nanne118.noise_android/.MainActivity }
     Write-Host "Installed build $((git rev-list --count HEAD).Trim()) ($((git rev-parse --short=7 HEAD).Trim()))"

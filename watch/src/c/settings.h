@@ -35,5 +35,6 @@ const Settings *settings_get(void);
 // Each returns false (and changes nothing) for out-of-range values.
 bool settings_set_threshold(int32_t threshold_x10, SettingsOrigin origin);
 bool settings_set_cal_offset(int32_t cal_offset_x10);
+void settings_clear_cal_offset(void); // back to the default, "uncalibrated"
 void settings_set_alert(bool enabled, SettingsOrigin origin);
 void settings_clear_dirty(uint32_t bits);

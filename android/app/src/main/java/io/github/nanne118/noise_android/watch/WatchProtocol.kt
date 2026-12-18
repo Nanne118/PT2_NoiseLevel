@@ -15,6 +15,8 @@ object WatchProtocol {
     const val PEAK = 2u
     const val TIMESTAMP = 3u
     const val THRESHOLD = 10u
+    const val CAL_OFFSET = 11u
+    const val CALIBRATED = 14u
 
     const val LOG_TAG = 0xDB01L
     const val LOG_ITEM_SIZE = 6

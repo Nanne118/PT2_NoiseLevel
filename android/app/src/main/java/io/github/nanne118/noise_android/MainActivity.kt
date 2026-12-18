@@ -57,6 +57,9 @@ class MainActivity : ComponentActivity() {
                         onRetry = viewModel::start,
                         onRange = viewModel::setRange,
                         onOpenWatch = viewModel::openWatchApp,
+                        onAdjustWatch = viewModel::adjustWatch,
+                        onMatchWatch = { viewModel.matchWatchToPhone() },
+                        onResetWatch = viewModel::resetWatchCalibration,
                     )
                 } else {
                     PermissionScreen(

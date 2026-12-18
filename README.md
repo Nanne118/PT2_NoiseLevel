@@ -3,7 +3,7 @@ Noise Level app for the PT2 watch and Android phone, inspired by Apple watch Noi
 
 ## Repo layout
 - `watch/`: Pebble C watchapp `noise_pt2` (platform `emery`, Pebble Time 2). Phase 1.
-- `android/`: Kotlin + Compose companion app `noise_android` (in progress: live meter, watch levels, graph).
+- `android/`: Kotlin + Compose companion app `noise_android` (in progress: live meter, watch levels, graph, basic watch calibration).
 - `docs/protocol.md`: watch↔phone protocol (single source of truth).
 - `design/`: design documents and roadmap. `input_docs/`: reference material (read-only).
 
