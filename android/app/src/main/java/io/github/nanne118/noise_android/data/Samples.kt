@@ -8,11 +8,14 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 const val PHONE = "phone"
 const val WATCH = "watch"
 
-/** Older levels are deleted (owner's choice, 2026-12-19). */
+/** Older levels are kept only as [DayLevel] (owner's choice, 2026-12-19). */
 const val KEEP_DAYS = 7
 
 /**
@@ -28,6 +31,20 @@ data class Sample(
     @ColumnInfo(name = "db_x10") val dbX10: Int,
 )
 
+/**
+ * What is left of a day after [KEEP_DAYS]: how many seconds each level lasted, in whole dB. Small
+ * (well under 100 rows a day per source), and the average, the dose and the time above any limit
+ * can still be worked out from it.
+ */
+@Entity(tableName = "day_levels", primaryKeys = ["day", "source", "db"])
+data class DayLevel(
+    /** Local date when it was summarised, such as 2026-12-19 */
+    val day: String,
+    val source: String,
+    val db: Int,
+    val seconds: Long,
+)
+
 @Dao
 interface SampleDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -36,6 +53,33 @@ interface SampleDao {
     // Per source, so that the primary key serves as the index.
     @Query("SELECT * FROM samples WHERE source = :source AND timestamp >= :from ORDER BY timestamp")
     suspend fun since(source: String, from: Long): List<Sample>
+
+    /**
+     * Moves levels from before [before] into the daily summaries. One transaction, so that a level is
+     * always in exactly one of the two. Returns how many were moved.
+     */
+    @Transaction
+    suspend fun summarizeBefore(before: Long): Int {
+        addToDays(before)
+        return deleteBefore(before)
+    }
+
+    // Adds to what the day already has: the limit passes through a day bit by bit, and the watch's
+    // log can arrive late. (SQLite has a shorter way to write this, but not yet on Android 10.)
+    @Query(
+        """
+        INSERT OR REPLACE INTO day_levels (day, source, db, seconds)
+        SELECT new.day, new.source, new.db, new.seconds + COALESCE(old.seconds, 0)
+        FROM (
+            SELECT date(timestamp, 'unixepoch', 'localtime') AS day, source,
+                CAST(ROUND(db_x10 / 10.0) AS INTEGER) AS db, COUNT(*) AS seconds
+            FROM samples WHERE source IN ('$PHONE', '$WATCH') AND timestamp < :before
+            GROUP BY 1, 2, 3
+        ) AS new
+        LEFT JOIN day_levels AS old ON old.day = new.day AND old.source = new.source AND old.db = new.db
+        """
+    )
+    suspend fun addToDays(before: Long)
 
     // Names the sources, so that the primary key serves as the index here too.
     @Query("DELETE FROM samples WHERE source IN ('$PHONE', '$WATCH') AND timestamp < :before")
@@ -49,7 +93,15 @@ interface SampleDao {
     suspend fun secondsPerLevel(source: String, from: Long, minDbX10: Int): List<LevelSeconds>
 }
 
-@Database(entities = [Sample::class], version = 1, exportSchema = false)
+/** Adds the daily summaries; the levels themselves stay as they are. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) = db.execSQL(
+        "CREATE TABLE IF NOT EXISTS `day_levels` (`day` TEXT NOT NULL, `source` TEXT NOT NULL, " +
+            "`db` INTEGER NOT NULL, `seconds` INTEGER NOT NULL, PRIMARY KEY(`day`, `source`, `db`))"
+    )
+}
+
+@Database(entities = [Sample::class, DayLevel::class], version = 2, exportSchema = false)
 abstract class NoiseDatabase : RoomDatabase() {
     abstract fun samples(): SampleDao
 }

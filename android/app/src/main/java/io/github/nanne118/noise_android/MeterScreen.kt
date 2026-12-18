@@ -85,8 +85,8 @@ private val ABOUT = listOf(
         "by several dB. The watch reads deep sounds higher than the phone.",
     "When it measures" to "While Noise is open, or in the background if you switch that on. In a pocket or bag " +
         "the phone reads lower than what you hear.",
-    "Privacy" to "Audio is never stored or sent. Noise keeps one level per second on this phone, " +
-        "and deletes it after $KEEP_DAYS days.",
+    "Privacy" to "Audio is never stored or sent. Noise keeps one level per second on this phone. " +
+        "After $KEEP_DAYS days only a daily summary is left: how long each level lasted.",
 )
 
 enum class Tab(val label: String, val icon: Int) {
