@@ -21,7 +21,15 @@ class LevelMeter(sampleRate: Int, private val offsetDb: Double) {
     var levelDb: Double? = null
         private set
 
+    /** A-weighted power of the last block, or null while the microphone is still settling. */
+    var blockPower: Double? = null
+        private set
+
+    /** Converts a power, relative to full scale, to dBA. */
+    fun toDb(power: Double) = max(10 * log10(power + 1e-20) + offsetDb, 0.0)
+
     fun process(samples: ShortArray, count: Int) {
+        blockPower = null
         if (count <= 0) return
         var sum = 0.0
         for (i in 0 until count) {
@@ -32,12 +40,13 @@ class LevelMeter(sampleRate: Int, private val offsetDb: Double) {
             skipped += count
             return
         }
+        blockPower = sum / count
         // Plain average at first, so one loud block does not set the level on its own.
         blocks++
         val alpha = max(1 - exp(-1 / (blocksPerSecond(count) * SMOOTH_SECONDS)), 1.0 / blocks)
         power += alpha * (sum / count - power)
         if (blocks >= blocksPerSecond(count) * SMOOTH_SECONDS) {
-            levelDb = max(10 * log10(power + 1e-20) + offsetDb, 0.0)
+            levelDb = toDb(power)
         }
     }
 

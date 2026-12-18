@@ -31,11 +31,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.nanne118.noise_android.data.ChartData
+import io.github.nanne118.noise_android.data.ChartRange
 import kotlin.math.roundToInt
 
 private val Ok = Color(0xFF5BD975)
 private val Loud = Color(0xFFFFE08A)
 private val Unlit = Color(0xFF3A3F44)
+private val Card = Color(0xFF1B1E21)
 
 private const val BAR_MIN = 30
 private const val BAR_MAX = 120
@@ -65,7 +68,9 @@ private fun Page(content: @Composable () -> Unit) = Column(
 
 @Composable
 fun MeterScreen(
-    state: MeterState, onLimit: (Int) -> Unit, onResetPeak: () -> Unit, onRetry: () -> Unit,
+    state: MeterState, watch: WatchView, chart: ChartData,
+    onLimit: (Int) -> Unit, onResetPeak: () -> Unit, onRetry: () -> Unit,
+    onRange: (ChartRange) -> Unit, onOpenWatch: () -> Unit,
 ) = Page {
     Row {
         Text(
@@ -78,6 +83,9 @@ fun MeterScreen(
     StatusCard(state)
     if (state.error != null) Button(onRetry) { Text("Try again") }
 
+    WatchCard(watch, onOpenWatch)
+    LevelChart(chart, state.limitDb, onRange)
+
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text(
             "Peak ${state.peakDb?.roundToInt()?.let { "$it dBA" } ?: "--"}",
@@ -87,17 +95,47 @@ fun MeterScreen(
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Limit", style = MaterialTheme.typography.titleLarge)
-        for (db in listOf(80, 85)) {
+        // A custom limit can come from the watch; show it as a third choice.
+        for (db in listOf(80, 85, state.limitDb).distinct()) {
             FilterChip(state.limitDb == db, { onLimit(db) }, { Text("$db dBA") })
         }
     }
     Spacer(Modifier.height(8.dp))
     Text(
         "Approximate: this phone's microphone is not calibrated yet. " +
-            "Noise measures only while it is open. Audio is never stored or sent.\n\n" +
+            "Noise measures only while it is open. It keeps one level per second on this phone for " +
+            "the graph. Audio is never stored or sent.\n\n" +
             "${BuildConfig.VERSION_NAME} build ${BuildConfig.VERSION_CODE} (${BuildConfig.GIT_COMMIT})",
         style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
     )
+}
+
+@Composable
+private fun WatchCard(watch: WatchView, onOpenWatch: () -> Unit) = Column(
+    Modifier.fillMaxWidth().background(Card, RoundedCornerShape(20.dp)).padding(20.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Text("Watch", style = MaterialTheme.typography.titleLarge)
+        // "dB", not "dBA": the watch only cuts the lowest tones, it does not A-weight.
+        if (watch.live) {
+            Text(
+                "${watch.levelDb?.roundToInt()} dB",
+                style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+    if (watch.live) {
+        Text(
+            "Peak ${watch.peakDb?.roundToInt() ?: "--"} dB. Deep sounds read higher than on the phone.",
+            color = Color.Gray,
+        )
+    } else {
+        Text(watch.message ?: "Not measuring. Noise has to be open on the watch.", color = Color.Gray)
+        Button(onOpenWatch, enabled = !watch.busy) {
+            Text(if (watch.busy) "Opening..." else "Open on the watch")
+        }
+    }
 }
 
 @Composable
