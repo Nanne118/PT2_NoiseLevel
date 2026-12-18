@@ -145,7 +145,12 @@ class WatchLink(
         val results = try {
             sender.request()
         } finally {
-            sender.close()
+            try {
+                sender.close()
+            } catch (e: IllegalArgumentException) {
+                // PebbleKit 1.3.2 unbinds even when there is no Pebble app that it could bind to.
+                Log.i(TAG, "no Pebble app to disconnect from")
+            }
         }
         Log.i(TAG, "sent to watch: $results")
         return when {
