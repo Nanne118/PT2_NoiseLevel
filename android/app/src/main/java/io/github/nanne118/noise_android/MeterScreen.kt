@@ -59,6 +59,7 @@ import io.github.nanne118.noise_android.data.COMPARE_MIN_SECONDS
 import io.github.nanne118.noise_android.data.ChartData
 import io.github.nanne118.noise_android.data.ChartRange
 import io.github.nanne118.noise_android.data.Exposure
+import io.github.nanne118.noise_android.data.KEEP_DAYS
 import kotlin.math.roundToInt
 
 internal val Ok = Color(0xFF5BD975)
@@ -84,7 +85,8 @@ private val ABOUT = listOf(
         "by several dB. The watch reads deep sounds higher than the phone.",
     "When it measures" to "While Noise is open, or in the background if you switch that on. In a pocket or bag " +
         "the phone reads lower than what you hear.",
-    "Privacy" to "Audio is never stored or sent. Noise keeps one level per second on this phone.",
+    "Privacy" to "Audio is never stored or sent. Noise keeps one level per second on this phone, " +
+        "and deletes it after $KEEP_DAYS days.",
 )
 
 enum class Tab(val label: String, val icon: Int) {
