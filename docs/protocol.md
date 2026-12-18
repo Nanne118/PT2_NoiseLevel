@@ -26,7 +26,7 @@ Numeric IDs are fixed explicitly in `watch/package.json` (`pebble.messageKeys` a
 | `CAL_OFFSET_X10` | 11 | **both ways** | int16 | Offset added to dBFS (dB × 10). Default 1200. From the watch: the offset it uses now |
 | `ALERT_ENABLED` | 12 | **both ways** | uint8 | Watch vibration alert, 0 = off, 1 = on. Default 1 |
 | `ALERT_MINUTES` | 13 | reserved | uint8 | Alert averaging duration (roadmap R15). The watch uses a fixed 3 min for now |
-| `CALIBRATED` | 14 | **both ways** | uint8 | From the watch, always with `CAL_OFFSET_X10`: 1 = an offset was received, 0 = the default is in use. From the phone, only 0: forget the calibration and go back to the default |
+| `CALIBRATED` | 14 | **both ways** | uint8 | From the watch, always with `CAL_OFFSET_X10`: 1 = an offset was received, 0 = the default is in use. From the phone: 0 = forget the calibration and go back to the default, 1 = change nothing, only report (the phone asks this when its screen opens, as it may have missed the report at start) |
 
 Rules:
 - Watch → phone: one message per second with `DB_X10`, `PEAK_X10` and `TS` together, sent **only when** `connection_service_peek_pebble_app_connection()` is true and no message is in flight. If the outbox is busy or the send fails, that value is dropped (latest wins). The DataLog copy is the record.

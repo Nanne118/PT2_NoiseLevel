@@ -92,7 +92,22 @@ class WatchLink(
     fun onAppClosed() = _state.update { it.copy(appOpen = false, levelDb = null, peakDb = null) }
 
     /** Opens Noise on the watch. Returns what went wrong, or null. */
-    suspend fun openWatchApp(): String? = send { startAppOnTheWatch(WatchProtocol.APP_UUID, null) }
+    suspend fun openWatchApp(): String? {
+        val error = send { startAppOnTheWatch(WatchProtocol.APP_UUID, null) }
+        // If it was already open, the watch does not announce it again, so ask.
+        if (error == null) askCalibration()
+        return error
+    }
+
+    /**
+     * Asks which offset the watch uses. The answer comes in as a normal message. Fails harmlessly
+     * when Noise is not open on the watch.
+     */
+    suspend fun askCalibration() {
+        send { sendDataToPebble(WatchProtocol.APP_UUID, calibrated(1), null) }
+    }
+
+    private fun calibrated(value: Int) = mapOf(WatchProtocol.CALIBRATED to PebbleDictionaryItem.UInt8(value))
 
     /** Sends a calibration offset. Returns what went wrong, or null once the watch confirmed. */
     suspend fun setOffset(db: Double) = calibrate(
@@ -100,7 +115,7 @@ class WatchLink(
     )
 
     /** Back to the watch's default offset. */
-    suspend fun clearOffset() = calibrate(mapOf(WatchProtocol.CALIBRATED to PebbleDictionaryItem.UInt8(0)))
+    suspend fun clearOffset() = calibrate(calibrated(0))
 
     /**
      * "Success" only says that the message arrived. The watch may still refuse the value, so wait
