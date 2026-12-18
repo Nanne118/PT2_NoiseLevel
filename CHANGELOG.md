@@ -4,6 +4,8 @@ User-visible changes for each GitHub release. Add entries under *Unreleased* as 
 
 ## Unreleased
 
+## 0.1.0 build 36 (2026-12-19)
+
 - Tells the Noise phone app which calibration offset it uses, so the phone can confirm a change.
 - The phone app can remove the calibration again.
 - The peak is now the highest level of about the last minute, so a bump against the watch no longer stays the peak.
