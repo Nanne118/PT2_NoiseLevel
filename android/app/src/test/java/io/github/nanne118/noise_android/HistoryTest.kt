@@ -1,17 +1,22 @@
 package io.github.nanne118.noise_android
 
 import io.github.nanne118.noise_android.data.Comparison
+import io.github.nanne118.noise_android.data.LevelSeconds
 import io.github.nanne118.noise_android.data.PHONE
 import io.github.nanne118.noise_android.data.Point
 import io.github.nanne118.noise_android.data.Sample
 import io.github.nanne118.noise_android.data.WATCH
 import io.github.nanne118.noise_android.data.compare
+import io.github.nanne118.noise_android.data.exposure
 import io.github.nanne118.noise_android.data.levelAt
+import io.github.nanne118.noise_android.data.safeSeconds
 import io.github.nanne118.noise_android.data.splitAtGaps
 import io.github.nanne118.noise_android.data.toBuckets
 import io.github.nanne118.noise_android.watch.WatchProtocol
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // PebbleKit classes need Java 21 to load, so tests here (JDK 17) stay away from its message types.
@@ -65,8 +70,58 @@ class HistoryTest {
     fun comparisonIsTheMedianOfSharedLoudSeconds() {
         val phone = List(30) { Sample(PHONE, 100L + it, 700) } + Sample(PHONE, 200, 400)
         val watch = List(30) { Sample(WATCH, 105L + it, if (it == 3) 1000 else 655) } + Sample(WATCH, 200, 100)
-        assertEquals(Comparison(25, 4.5), compare(phone, watch))
+        assertEquals(Comparison(25, 4.5, 0.0), compare(phone, watch))
+        assertTrue(compare(phone, watch).steady)
         assertEquals(Comparison(19), compare(phone, watch.take(19)))
+        assertFalse(Comparison(19).steady)
+    }
+
+    @Test
+    fun unsteadySoundIsNotMatched() {
+        val phone = List(30) { Sample(PHONE, 100L + it, 700) }
+        fun spread(step: Int) = compare(phone, List(30) { Sample(WATCH, 100L + it, 600 + it % 3 * step) })
+        assertEquals(2.0, spread(10).spreadDb!!, 0.001)
+        assertTrue(spread(10).steady)
+        assertFalse(spread(11).steady)
+    }
+
+    @Test
+    fun peakForgetsAfterAMinute() {
+        val peak = RollingPeak()
+        assertEquals(110.0, peak.add(0, 110.0), 0.0) // a bump
+        assertEquals(110.0, peak.add(10_000, 70.0), 0.0)
+        assertEquals(110.0, peak.add(59_999, 50.0), 0.0)
+        assertEquals(70.0, peak.add(60_000, 45.0), 0.0) // the highest after the bump, not the latest
+        assertEquals(50.0, peak.add(70_000, 45.0), 0.0)
+        peak.reset()
+        assertEquals(40.0, peak.add(70_500, 40.0), 0.0)
+    }
+
+    @Test
+    fun doseFollowsNiosh() {
+        for ((db, hours) in listOf(85 to 8.0, 88 to 4.0, 91 to 2.0, 100 to 0.25)) {
+            assertEquals(hours * 3600, safeSeconds(db.toDouble()), 0.001)
+        }
+        // 2 of 8 hours at 85 and 1 of 4 at 88 is half. 79.9 dBA does not count.
+        val today = listOf(LevelSeconds(799, 50_000), LevelSeconds(850, 7200), LevelSeconds(880, 3600))
+        val result = exposure(today, 86, recentDb = 91.0)
+        assertEquals(0.5, result.dose, 0.0001)
+        assertEquals(3600.0, result.secondsLeft!!, 0.001)
+        assertEquals(3600L, result.secondsAboveLimit)
+        assertEquals(88.0, result.averageAboveLimit!!, 0.001)
+        assertEquals(0.5, exposure(today, 100, 60.0).dose, 0.0001) // a high limit hides nothing
+        assertNull(exposure(today, 100, 60.0).averageAboveLimit)
+        assertNull(exposure(today, 100, 60.0).secondsLeft)
+        assertEquals(0.0, exposure(listOf(LevelSeconds(1000, 2000)), 80, 85.0).secondsLeft!!, 0.0)
+    }
+
+    @Test
+    fun durationsAreRounded() {
+        assertEquals("less than a minute", duration(59.0))
+        assertEquals("59 min", duration(59 * 60.0))
+        assertEquals("1 h", duration(3600.0))
+        assertEquals("1 h 45 min", duration(6400.0))
+        assertEquals("more than 8 hours", duration(90_000.0))
     }
 
     @Test

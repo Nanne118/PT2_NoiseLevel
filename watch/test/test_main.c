@@ -158,6 +158,28 @@ static void test_peak(void) {
         lc.peak_dbfs_x10);
 }
 
+static void test_peak_forgets(void) {
+  LevelCalc lc;
+  lc_init(&lc);
+  int phase = 0;
+  feed(&lc, amp_for_dbfs(-10.0), 1000, 1.0, &phase, NULL, NULL); // a bump
+  feed(&lc, amp_for_dbfs(-40.0), 1001, 48.0, &phase, NULL, NULL);
+  CHECK(abs(lc.peak_dbfs_x10 - (-100)) <= 2, "peak kept for 49 s, got %d", lc.peak_dbfs_x10);
+  feed(&lc, amp_for_dbfs(-40.0), 1049, 12.0, &phase, NULL, NULL);
+  CHECK(abs(lc.peak_dbfs_x10 - (-400)) <= 2, "peak gone after 60 s, got %d", lc.peak_dbfs_x10);
+
+  feed(&lc, amp_for_dbfs(-10.0), 1061, 1.0, &phase, NULL, NULL);
+  feed(&lc, amp_for_dbfs(-40.0), 5000, 12.0, &phase, NULL, NULL); // after a long pause
+  // the smoothed level still falls from -10 in the first slot, so look one window later
+  feed(&lc, amp_for_dbfs(-40.0), 5012, 60.0, &phase, NULL, NULL);
+  CHECK(abs(lc.peak_dbfs_x10 - (-400)) <= 2, "peak after a pause, got %d", lc.peak_dbfs_x10);
+
+  LcResult r;
+  lc_flush(&lc, &r);
+  feed(&lc, amp_for_dbfs(-60.0), 2000, 2.0, &phase, NULL, NULL); // the clock went backwards
+  CHECK(abs(lc.peak_dbfs_x10 - (-600)) <= 5, "peak after clock change, got %d", lc.peak_dbfs_x10);
+}
+
 static void test_coverage(void) {
   // A second with < 50 % of samples must not be emitted
   LevelCalc lc;
@@ -356,6 +378,7 @@ int main(void) {
   test_smooth_step();
   test_highpass();
   test_peak();
+  test_peak_forgets();
   test_coverage();
   test_calibration_offset();
   test_history_ring();

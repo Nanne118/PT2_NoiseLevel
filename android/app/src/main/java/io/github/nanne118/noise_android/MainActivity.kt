@@ -63,7 +63,8 @@ class MainActivity : ComponentActivity() {
                             Tab.GRAPH -> {
                                 // Collected only here, so the database is not read for a hidden graph.
                                 val chart by viewModel.chart.collectAsStateWithLifecycle()
-                                GraphScreen(chart, state.limitDb, viewModel::setRange)
+                                val exposure by viewModel.exposure.collectAsStateWithLifecycle()
+                                GraphScreen(chart, exposure, state.limitDb, viewModel::setRange)
                             }
                             Tab.SETTINGS -> SettingsScreen(
                                 state.limitDb, watch,

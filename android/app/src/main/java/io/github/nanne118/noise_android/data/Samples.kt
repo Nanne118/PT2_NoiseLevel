@@ -33,6 +33,13 @@ interface SampleDao {
     // Per source, so that the primary key serves as the index.
     @Query("SELECT * FROM samples WHERE source = :source AND timestamp >= :from ORDER BY timestamp")
     suspend fun since(source: String, from: Long): List<Sample>
+
+    // Counted per level, so that a whole day does not have to be read into memory.
+    @Query(
+        "SELECT db_x10, COUNT(*) AS seconds FROM samples " +
+            "WHERE source = :source AND timestamp >= :from AND db_x10 >= :minDbX10 GROUP BY db_x10"
+    )
+    suspend fun secondsPerLevel(source: String, from: Long, minDbX10: Int): List<LevelSeconds>
 }
 
 @Database(entities = [Sample::class], version = 1, exportSchema = false)

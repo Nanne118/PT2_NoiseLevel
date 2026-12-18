@@ -7,7 +7,7 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 | 1 | **Live meter**: one screen, measures only while open | Done. Confirmed on the phone 2026-12-16 (build 13): quiet room, speech and typing stay OK, clapping shows Loud, measuring resumes after switching apps |
 | 2 | Measure in the background: foreground service with a notification and a Stop button | After 3 and 6 (owner's choice, 2026-12-18) |
 | 3 | Store 1-second levels (Room) and show a graph of phone and watch | Both lines seen on the real phone, 2026-12-18. Open: filling in seconds measured out of range |
-| 4 | Daily noise dose (NIOSH) and the 3-minute alert | |
+| 4 | Daily noise dose (NIOSH) and the 3-minute alert | Dose built 2026-12-18, under the graph. It only covers time with Noise open until step 2 is done. Alert: not yet |
 | 5 | Settings: custom limit, calibration offset | |
 | 6 | **Watch link** (from Phase 3): show and store the watch's levels, open the watch app from the phone | Receiving and storing works on the real phone and watch, 2026-12-18 (build 20), also with the phone locked: one level per second. Shown next to the phone's level; "Open on the watch" works |
 | 7 | **Calibration link** (basic): send an offset to the watch and get it confirmed | Round trip works on the real phone and watch, 2026-12-18 (build 20): +1, -1, reset, and asking for the current offset. "Match to phone" applied +17.4 dB, the median of stored pairs that differed by -7 to +30 dB: the link works, but such a match is not trustworthy |
@@ -31,9 +31,15 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 - The database is excluded from cloud backup, so levels do not leave the phone by themselves.
 - Not done: the phone does not push its own limit to the watch. It does take over a limit chosen on the watch.
 
+## Step 4 design: dose (2026-12-18)
+- NIOSH as in 06: 8 h at 85 dBA, 3 dB exchange rate, from 80 dBA. The day starts at midnight, local time.
+- Phone data only. The watch is not A-weighted, and one bumped second at 118 dB would use 7% of the day.
+- The user's limit sets "time above your limit" (with its average level), not the dose: a high limit must not hide exposure.
+- Time left = the unused part of the dose at the average level of the last minute. Rounded, and not shown below 80 dBA.
+
 ## Step 7 design (2026-12-18)
 - Goal for now: prove that data goes both ways. The calibration method itself stays simple.
 - The watch reports its offset when its app opens and after every calibration message. The phone shows only that report. An AppMessage "success" means delivered, not applied.
 - Reset is a separate key (`CALIBRATED` = 0), because sending the default value would still count as calibrated.
-- "Match to phone" uses the median difference over at least 20 shared seconds above 60 dBA (R26). Only seconds measured with the current offset count. Nothing is changed without a tap.
+- "Match to phone" uses the median difference over at least 20 shared seconds above 60 dBA (R26). Only seconds of the last minute, measured with the current offset, count. It refuses when the difference varies by more than 2 dB (10th to 90th percentile); the bad match of 2026-12-18 had 2.5 to 17 dB. Nothing is changed without a tap.
 - Limits: the phone is itself uncalibrated, and it measures dBA while the watch does not A-weight, so the difference depends on the kind of sound. To do: calibrate the phone against a reference meter first, then match with a suitable sound such as pink noise.

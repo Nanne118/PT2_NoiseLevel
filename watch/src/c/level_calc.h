@@ -11,6 +11,9 @@
 #define LC_DB_FLOOR_X10 (-1000)        // -100.0 dBFS: silence floor
 #define LC_SMOOTH_ALPHA_Q16 2570       // 1 - exp(-20 ms / 500 ms): between "Fast" and "Slow"
 #define LC_WARMUP_FRAMES 25           // plain average until this many frames; no peak before that
+#define LC_PEAK_SLOTS 6                // 6 x 10 s: the peak covers the last 50 to 60 s
+#define LC_PEAK_SLOT_S 10
+#define LC_PEAK_EMPTY INT32_MIN
 #define LC_DISPLAY_EVERY_N_FRAMES 25   // 25 x 20 ms = 500 ms -> 2 display updates per second
 #define LC_HP_CUTOFF_HZ 150            // high-pass (see level_calc.c), documentation only
 #define LC_MIN_SAMPLES_PER_SECOND 8000 // a second is logged only with >= 50 % coverage
@@ -25,7 +28,10 @@ typedef struct {
   bool smooth_valid;
   uint32_t smooth_n; // frames averaged so far, up to LC_WARMUP_FRAMES
   int32_t smooth_dbfs_x10;
-  // Peak hold: max of the smoothed level since the last reset
+  // Peak: max of the smoothed level over the last minute. Kept per 10 s; a slot that gets too old is
+  // dropped, so a bump against the watch does not stay the peak for good.
+  int32_t peak_slots[LC_PEAK_SLOTS]; // LC_PEAK_EMPTY = nothing measured
+  uint32_t peak_slot;                // number of the newest slot: unix time / LC_PEAK_SLOT_S
   int32_t peak_dbfs_x10;
   bool peak_valid;
   uint32_t frames_since_display;

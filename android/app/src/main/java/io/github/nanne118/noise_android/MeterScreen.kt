@@ -41,16 +41,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.nanne118.noise_android.data.COMPARE_MAX_SPREAD_DB
 import io.github.nanne118.noise_android.data.COMPARE_MIN_DB
 import io.github.nanne118.noise_android.data.COMPARE_MIN_SECONDS
 import io.github.nanne118.noise_android.data.ChartData
 import io.github.nanne118.noise_android.data.ChartRange
+import io.github.nanne118.noise_android.data.Exposure
 import kotlin.math.roundToInt
 
-private val Ok = Color(0xFF5BD975)
-private val Loud = Color(0xFFFFE08A)
-private val Unlit = Color(0xFF3A3F44)
-private val Card = Color(0xFF1B1E21)
+internal val Ok = Color(0xFF5BD975)
+internal val Loud = Color(0xFFFFE08A)
+internal val Unlit = Color(0xFF3A3F44)
+internal val Card = Color(0xFF1B1E21)
 
 private const val BAR_MIN = 30
 private const val BAR_MAX = 120
@@ -92,8 +94,9 @@ fun Tabs(selected: Tab, onSelect: (Tab) -> Unit, content: @Composable () -> Unit
 }
 
 @Composable
-fun GraphScreen(chart: ChartData, limitDb: Int, onRange: (ChartRange) -> Unit) = Page {
+fun GraphScreen(chart: ChartData, exposure: Exposure, limitDb: Int, onRange: (ChartRange) -> Unit) = Page {
     LevelChart(chart, limitDb, onRange)
+    ExposureCard(exposure, limitDb)
 }
 
 @Composable
@@ -133,10 +136,13 @@ fun MeterScreen(
     if (state.error != null) Button(onRetry) { Text("Try again") }
 
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text(
-            "Peak ${state.peakDb?.roundToInt()?.let { "$it dBA" } ?: "--"}",
-            style = MaterialTheme.typography.titleLarge,
-        )
+        Column {
+            Text(
+                "Peak ${state.peakDb?.roundToInt()?.let { "$it dBA" } ?: "--"}",
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text("Highest of the last minute", color = Color.Gray)
+        }
         OutlinedButton(onResetPeak) { Text("Reset peak") }
     }
 }
@@ -159,7 +165,7 @@ fun SettingsScreen(
     Text(
         "Approximate: this phone's microphone is not calibrated yet. Deep sounds read higher on the watch. " +
             "Noise measures only while it is open. It keeps one level per second on this phone for " +
-            "the graph. Audio is never stored or sent.\n\n" +
+            "the graph and the safe amount. Audio is never stored or sent.\n\n" +
             "${BuildConfig.VERSION_NAME} build ${BuildConfig.VERSION_CODE} (${BuildConfig.GIT_COMMIT})",
         style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
     )
@@ -221,17 +227,22 @@ private fun CalibrationCard(
         OutlinedButton({ onAdjust(1.0) }, enabled = !watch.busy) { Text("+1 dB") }
         OutlinedButton(onReset, enabled = !watch.busy && watch.calibrated) { Text("Reset") }
     }
-    val difference = watch.comparison.differenceDb
+    val comparison = watch.comparison
     Text(
-        if (difference == null) {
-            "To match the watch to the phone, keep them side by side with steady sound above " +
-                "$COMPARE_MIN_DB dBA for $COMPARE_MIN_SECONDS seconds (now ${watch.comparison.seconds})."
-        } else {
-            "The phone reads %+.1f dB compared to the watch, over %d seconds.".format(difference, watch.comparison.seconds)
+        when {
+            comparison.differenceDb == null ->
+                "To match the watch to the phone, keep them side by side with steady sound above " +
+                    "$COMPARE_MIN_DB dBA, such as a fan, for $COMPARE_MIN_SECONDS seconds (now ${comparison.seconds})."
+            !comparison.steady ->
+                ("Too unsteady to match: the difference between phone and watch varied by %.1f dB in the last " +
+                    "minute, and %.0f is the most allowed. Use steady sound, such as a fan, and keep both still.")
+                    .format(comparison.spreadDb, COMPARE_MAX_SPREAD_DB)
+            else -> "Steady enough. The phone reads %+.1f dB compared to the watch, over %d seconds."
+                .format(comparison.differenceDb, comparison.seconds)
         },
         color = Color.Gray,
     )
-    Button(onMatch, enabled = !watch.busy && difference != null) { Text("Match to phone") }
+    Button(onMatch, enabled = !watch.busy && comparison.steady) { Text("Match to phone") }
     watch.message?.let { Text(it) }
 }
 
