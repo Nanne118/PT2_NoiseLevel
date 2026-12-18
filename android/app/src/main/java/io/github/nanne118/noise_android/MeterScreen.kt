@@ -68,6 +68,7 @@ fun NoiseTheme(content: @Composable () -> Unit) = MaterialTheme(
 enum class Tab(val label: String, val icon: Int) {
     METER("Meter", R.drawable.ic_tab_meter),
     GRAPH("Graph", R.drawable.ic_tab_graph),
+    SETTINGS("Settings", R.drawable.ic_tab_settings),
 }
 
 /** The bottom tabs, with [content] above them. */
@@ -111,9 +112,7 @@ private fun Page(content: @Composable () -> Unit) = Column(
 @Composable
 fun MeterScreen(
     state: MeterState, watch: WatchView,
-    onLimit: (Int) -> Unit, onResetPeak: () -> Unit, onRetry: () -> Unit,
-    onOpenWatch: () -> Unit,
-    onAdjustWatch: (Double) -> Unit, onMatchWatch: () -> Unit, onResetWatch: () -> Unit,
+    onResetPeak: () -> Unit, onRetry: () -> Unit, onOpenWatch: () -> Unit,
 ) = Page {
     Row {
         Text(
@@ -133,10 +132,6 @@ fun MeterScreen(
     StatusCard(state)
     if (state.error != null) Button(onRetry) { Text("Try again") }
 
-    if (watch.appOpen && watch.offsetDb != null) {
-        CalibrationCard(watch, watch.offsetDb, onAdjustWatch, onMatchWatch, onResetWatch)
-    }
-
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text(
             "Peak ${state.peakDb?.roundToInt()?.let { "$it dBA" } ?: "--"}",
@@ -144,13 +139,22 @@ fun MeterScreen(
         )
         OutlinedButton(onResetPeak) { Text("Reset peak") }
     }
+}
+
+@Composable
+fun SettingsScreen(
+    limitDb: Int, watch: WatchView,
+    onLimit: (Int) -> Unit, onOpenWatch: () -> Unit,
+    onAdjustWatch: (Double) -> Unit, onMatchWatch: () -> Unit, onResetWatch: () -> Unit,
+) = Page {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Limit", style = MaterialTheme.typography.titleLarge)
         // A custom limit can come from the watch; show it as a third choice.
-        for (db in listOf(80, 85, state.limitDb).distinct()) {
-            FilterChip(state.limitDb == db, { onLimit(db) }, { Text("$db dBA") })
+        for (db in listOf(80, 85, limitDb).distinct()) {
+            FilterChip(limitDb == db, { onLimit(db) }, { Text("$db dBA") })
         }
     }
+    CalibrationCard(watch, onOpenWatch, onAdjustWatch, onMatchWatch, onResetWatch)
     Spacer(Modifier.height(8.dp))
     Text(
         "Approximate: this phone's microphone is not calibrated yet. Deep sounds read higher on the watch. " +
@@ -194,13 +198,22 @@ private fun WatchLevel(watch: WatchView, limitDb: Int, onOpenWatch: () -> Unit) 
 
 @Composable
 private fun CalibrationCard(
-    watch: WatchView, offsetDb: Double,
+    watch: WatchView, onOpenWatch: () -> Unit,
     onAdjust: (Double) -> Unit, onMatch: () -> Unit, onReset: () -> Unit,
 ) = Column(
     Modifier.fillMaxWidth().background(Card, RoundedCornerShape(20.dp)).padding(20.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     Text("Watch calibration", style = MaterialTheme.typography.titleLarge)
+    val offsetDb = watch.offsetDb
+    if (!watch.appOpen || offsetDb == null) {
+        // The watch app takes and confirms a change only while it is open.
+        Text(watch.message ?: "Noise has to be open on the watch to calibrate it.", color = Color.Gray)
+        OutlinedButton(onOpenWatch, enabled = !watch.busy) {
+            Text(if (watch.busy) "Opening..." else "Open on the watch")
+        }
+        return@Column
+    }
     // Always what the watch reports, so this also shows whether a change got through.
     Text("Offset on the watch: %.1f dB (%s)".format(offsetDb, if (watch.calibrated) "set by phone" else "default"))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
