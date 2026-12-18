@@ -10,7 +10,7 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 | 4 | Daily noise dose (NIOSH) and the 3-minute alert | |
 | 5 | Settings: custom limit, calibration offset | |
 | 6 | **Watch link** (from Phase 3): show and store the watch's levels, open the watch app from the phone | In progress |
-| 7 | **Calibration link** (basic): send an offset to the watch and get it confirmed | In progress |
+| 7 | **Calibration link** (basic): send an offset to the watch and get it confirmed | Round trip works on the real phone and watch, 2026-12-18 (build 20): +1, -1, reset, and asking for the current offset. "Match to phone" not tried yet |
 
 ## Step 1 design
 - `Microphone`: 48 kHz mono, 20 ms blocks. Uses `UNPROCESSED` when the phone offers it, otherwise `VOICE_RECOGNITION`.
