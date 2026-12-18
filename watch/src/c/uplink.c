@@ -50,9 +50,11 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
     settings_set_cal_offset(prv_tuple_int(t));
   }
   t = dict_find(iter, MESSAGE_KEY_CALIBRATED);
-  if (t && prv_tuple_int(t) == 0) {
-    s_report_cal = true;
-    settings_clear_cal_offset();
+  if (t) {
+    s_report_cal = true; // 1 only asks for the report
+    if (prv_tuple_int(t) == 0) {
+      settings_clear_cal_offset();
+    }
   }
   t = dict_find(iter, MESSAGE_KEY_ALERT_ENABLED);
   if (t) {

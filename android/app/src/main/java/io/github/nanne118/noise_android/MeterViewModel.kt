@@ -94,6 +94,8 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
+            // This app may have started after Noise on the watch, and missed what it said then.
+            launch { link.askCalibration() }
             settings.limitDb.collect { db ->
                 _state.update { it.copy(limitDb = db, loud = isLoud(it.levelDb, db, false)) }
             }
