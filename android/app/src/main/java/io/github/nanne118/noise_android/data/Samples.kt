@@ -12,6 +12,9 @@ import androidx.room.RoomDatabase
 const val PHONE = "phone"
 const val WATCH = "watch"
 
+/** Older levels are deleted (owner's choice, 2026-12-19). */
+const val KEEP_DAYS = 7
+
 /**
  * The average level (Leq) over one second. [timestamp] is the start of that second in unix time.
  * One value per source per second: the watch may deliver the same second twice, live and from its
@@ -33,6 +36,10 @@ interface SampleDao {
     // Per source, so that the primary key serves as the index.
     @Query("SELECT * FROM samples WHERE source = :source AND timestamp >= :from ORDER BY timestamp")
     suspend fun since(source: String, from: Long): List<Sample>
+
+    // Names the sources, so that the primary key serves as the index here too.
+    @Query("DELETE FROM samples WHERE source IN ('$PHONE', '$WATCH') AND timestamp < :before")
+    suspend fun deleteBefore(before: Long): Int
 
     // Counted per level, so that a whole day does not have to be read into memory.
     @Query(

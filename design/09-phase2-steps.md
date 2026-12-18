@@ -38,7 +38,7 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 - The notification asks to be a Live Update (Android 16+, "promoted ongoing"): a chip in the status bar with the level. Needs an ongoing notification with a title, a standard style, no custom views and a channel above "min". Samsung and the user decide whether it is shown.
 - The chip works on the real phone (One UI 9, Android 17) with only the standard Android request. Other developers report that some Samsung phones need the developer option "Live notifications for all apps".
 - Battery: no notification updates while the screen is off, and levels are written every 30 s instead of every second. Recording itself keeps the processor awake; measuring only part of every minute would save more but would miss sound.
-- Open: stored levels are never removed (about 86,400 rows a day when measuring all day).
+- Levels older than 7 days are deleted, at start and then every hour (owner's choice, 2026-12-19). Measuring all day adds about 86,400 rows a day. The month and year views (R12) would need daily summaries that are kept longer.
 
 ## Step 4 design: dose (2026-12-18)
 - NIOSH as in 06: 8 h at 85 dBA, 3 dB exchange rate, from 80 dBA. The day starts at midnight, local time.
