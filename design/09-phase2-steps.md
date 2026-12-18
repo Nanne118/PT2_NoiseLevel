@@ -5,7 +5,7 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 | Step | What | Status |
 |---|---|---|
 | 1 | **Live meter**: one screen, measures only while open | Done. Confirmed on the phone 2026-12-16 (build 13): quiet room, speech and typing stay OK, clapping shows Loud, measuring resumes after switching apps |
-| 2 | Measure in the background: foreground service with a notification and a Stop button | Built 2026-12-18, runs on the real phone. Open: the status bar chip does not show on One UI 9 (see below), and a long run with the screen off. Battery use: later (R35) |
+| 2 | Measure in the background: foreground service with a notification and a Stop button | Built 2026-12-18, runs on the real phone. The status bar chip shows on One UI 9 (confirmed by the owner, 2026-12-19). Open: a long run with the screen off. Battery use: later (R35) |
 | 3 | Store 1-second levels (Room) and show a graph of phone and watch | Both lines seen on the real phone, 2026-12-18. Open: filling in seconds measured out of range |
 | 4 | Daily noise dose (NIOSH) and the 3-minute alert | Dose built 2026-12-18, under the graph. It only covers time with Noise open until step 2 is done. Alert: not yet |
 | 5 | Settings: custom limit, calibration offset | |
@@ -36,7 +36,7 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 - `MeasureService` is a foreground service of type microphone. Android only lets it use the microphone when it is started from the screen, so it does not come back by itself after a restart of the phone.
 - It never measures unseen: the notification has a Stop button, and swiping it away stops the service.
 - The notification asks to be a Live Update (Android 16+, "promoted ongoing"): a chip in the status bar with the level. Needs an ongoing notification with a title, a standard style, no custom views and a channel above "min". Samsung and the user decide whether it is shown.
-- Chip on the real phone (One UI 9, Android 17), 2026-12-19: not shown, although Android marks the notification `PROMOTED_ONGOING`. According to other developers, Samsung only shows apps on its own list, unless the developer option "Live notifications for all apps" is on. An undocumented extra (`android.ongoingActivityNoti.automation`) is reported to get around that list; not used, owner to decide. The phone also has `quickstar_indicator_hide_ongoing_chip` = 1 (Good Lock's QuickStar), which may hide chips as well.
+- The chip works on the real phone (One UI 9, Android 17) with only the standard Android request. Other developers report that some Samsung phones need the developer option "Live notifications for all apps".
 - Battery: no notification updates while the screen is off, and levels are written every 30 s instead of every second. Recording itself keeps the processor awake; measuring only part of every minute would save more but would miss sound.
 - Open: stored levels are never removed (about 86,400 rows a day when measuring all day).
 
