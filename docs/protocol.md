@@ -20,7 +20,7 @@ Numeric IDs are fixed explicitly in `watch/package.json` (`pebble.messageKeys` a
 | Key | ID | Direction | Type on the wire | Meaning |
 |-----|----|-----------|------------------|---------|
 | `DB_X10` | 1 | watch → phone | int16 | 1 s Leq for interval `TS`, calibrated (dB × 10) |
-| `PEAK_X10` | 2 | watch → phone | int16 | Peak (max smoothed level, 0.5 s) since the last reset (dB × 10) |
+| `PEAK_X10` | 2 | watch → phone | int16 | Peak: max smoothed level (0.5 s) over about the last minute, or since a reset in that time (dB × 10). Until watch build 26: since the last reset |
 | `TS` | 3 | watch → phone | uint32 | Interval start, unix seconds UTC |
 | `THRESHOLD_X10` | 10 | **both ways** | int16 | "Loud" threshold (dB × 10). Default 800. Can be changed on the watch (action menu) or the phone |
 | `CAL_OFFSET_X10` | 11 | **both ways** | int16 | Offset added to dBFS (dB × 10). Default 1200. From the watch: the offset it uses now |

@@ -1,15 +1,22 @@
 package io.github.nanne118.noise_android
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.nanne118.noise_android.data.COMPARE_WINDOW_SECONDS
 import io.github.nanne118.noise_android.data.ChartData
 import io.github.nanne118.noise_android.data.ChartRange
 import io.github.nanne118.noise_android.data.Comparison
+import io.github.nanne118.noise_android.data.DOSE_MIN_DB
+import io.github.nanne118.noise_android.data.Exposure
+import io.github.nanne118.noise_android.data.LevelSeconds
 import io.github.nanne118.noise_android.data.PHONE
 import io.github.nanne118.noise_android.data.Sample
 import io.github.nanne118.noise_android.data.WATCH
 import io.github.nanne118.noise_android.data.compare
+import io.github.nanne118.noise_android.data.energyAverage
+import io.github.nanne118.noise_android.data.exposure
 import io.github.nanne118.noise_android.data.splitAtGaps
 import io.github.nanne118.noise_android.data.toBuckets
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +36,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.math.roundToInt
 
 data class MeterState(
@@ -63,6 +72,7 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = getApplication<NoiseApp>().settings
     private val link = getApplication<NoiseApp>().watchLink
     private val microphone = Microphone(app)
+    private val peak = RollingPeak()
     private var job: Job? = null
 
     private val _state = MutableStateFlow(MeterState(limitDb = settings.limitDb.value))
@@ -78,7 +88,7 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
         WatchView(
             state.appOpen, live, state.levelDb.takeIf { live }, state.peakDb.takeIf { live },
             request.busy, request.message, state.offsetDb, state.calibrated,
-            if (live) compareSince(maxOf(state.offsetSince, now() - 300)) else Comparison(),
+            if (live) compareSince(maxOf(state.offsetSince, now() - COMPARE_WINDOW_SECONDS)) else Comparison(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), WatchView())
 
@@ -91,6 +101,16 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
         flow { while (true) { emit(loadChart(range)); delay(range.refreshMs) } }
     }.flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ChartData(range.value, now() - range.value.seconds))
+
+    // Phone only: the watch is not A-weighted, and one bump against it can read above 110 dB, which
+    // would use up a large part of the day's safe amount in a second.
+    val exposure = combine(settings.limitDb, flow { while (true) { emit(Unit); delay(5_000) } }) { limit, _ ->
+        val midnight = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toEpochSecond()
+        val today = samples.secondsPerLevel(PHONE, midnight, minOf(limit, DOSE_MIN_DB) * 10)
+        val recent = samples.since(PHONE, now() - 60).map { LevelSeconds(it.dbX10, 1) }
+        exposure(today, limit, recent.takeIf { it.size >= 20 }?.let(::energyAverage))
+    }.flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), Exposure())
 
     init {
         viewModelScope.launch {
@@ -140,7 +160,10 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(levelDb = null, loud = false) }
     }
 
-    fun resetPeak() = _state.update { it.copy(peakDb = it.levelDb) }
+    fun resetPeak() {
+        peak.reset()
+        _state.update { it.copy(peakDb = it.levelDb) }
+    }
 
     fun setLimit(db: Int) = settings.setLimit(db)
 
@@ -165,7 +188,7 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
         calibrate { link.setOffset((offset + db).coerceIn(0.0, 200.0)) } // the range the watch accepts
     }
 
-    fun matchWatchToPhone() = watch.value.comparison.differenceDb?.let(::adjustWatch)
+    fun matchWatchToPhone() = watch.value.comparison.takeIf { it.steady }?.differenceDb?.let(::adjustWatch)
 
     fun resetWatchCalibration() = calibrate { link.clearOffset() }
 
@@ -196,13 +219,14 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun publish(level: Double?, highest: Double?, silenced: Boolean) {
         if (job?.isActive != true) return
+        val newPeak = highest?.let { peak.add(SystemClock.elapsedRealtime(), it) }
         _state.update {
             if (silenced) {
                 it.copy(levelDb = null, loud = false, silenced = true)
             } else {
                 it.copy(
                     levelDb = level,
-                    peakDb = listOfNotNull(it.peakDb, highest).maxOrNull(),
+                    peakDb = newPeak ?: it.peakDb,
                     loud = isLoud(level, it.limitDb, it.loud),
                     silenced = false,
                 )

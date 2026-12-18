@@ -9,6 +9,9 @@ User-visible changes of the phone app. The watch app has its own [CHANGELOG.md](
 - Three tabs at the bottom: Meter, Graph and Settings (limit, watch calibration, build number).
 - Graph of phone and watch levels over the last 1, 5, 10 or 20 minutes. Touch it to read a moment in the past. What the watch measured without the phone nearby is added later.
 - Basic watch calibration: change the watch's offset by 1 dB, match it to the phone, or reset it. The app shows the offset the watch confirms.
+- "Match to phone" refuses when the sound was too unsteady to compare.
+- Shows how much of today's safe amount of sound you have used (NIOSH guideline), how long you were above your limit, and how much safe time is left at the current level. Counts only what the phone measured.
+- The peak is the highest level of the last minute.
 - A limit chosen on the watch is taken over by the phone.
 - Measures only while the app is open. It keeps one level per second on the phone, outside cloud backups. Audio is never stored or sent.
 - Levels are approximate until calibration is added.

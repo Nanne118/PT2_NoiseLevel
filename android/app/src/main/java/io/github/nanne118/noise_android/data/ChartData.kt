@@ -28,8 +28,15 @@ data class ChartData(
  */
 fun toBuckets(samples: List<Sample>, bucket: Long): List<Point> =
     samples.groupBy { it.timestamp / bucket * bucket }.map { (time, group) ->
-        Point(time, 10 * log10(group.sumOf { 10.0.pow(it.dbX10 / 100.0) } / group.size))
+        Point(time, energyAverage(group.map { LevelSeconds(it.dbX10, 1) })!!)
     }
+
+/** The level of the average sound energy, or null without data. */
+fun energyAverage(levels: List<LevelSeconds>): Double? {
+    val seconds = levels.sumOf { it.seconds }
+    if (seconds == 0L) return null
+    return 10 * log10(levels.sumOf { it.seconds * 10.0.pow(it.dbX10 / 100.0) } / seconds)
+}
 
 /**
  * The level at [time], or null if there is none near it. A point carries the start time of its
