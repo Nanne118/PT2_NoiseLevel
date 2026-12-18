@@ -60,10 +60,39 @@ int32_t lc_power_q8_to_dbfs_x10(uint64_t power_q8) {
   return db < LC_DB_FLOOR_X10 ? LC_DB_FLOOR_X10 : db;
 }
 
+static void prv_clear_peak(LevelCalc *lc) {
+  for (int i = 0; i < LC_PEAK_SLOTS; i++) {
+    lc->peak_slots[i] = LC_PEAK_EMPTY;
+  }
+}
+
+static void prv_update_peak(LevelCalc *lc) {
+  int32_t peak = LC_PEAK_EMPTY;
+  for (int i = 0; i < LC_PEAK_SLOTS; i++) {
+    if (lc->peak_slots[i] > peak) peak = lc->peak_slots[i];
+  }
+  lc->peak_valid = peak != LC_PEAK_EMPTY;
+  lc->peak_dbfs_x10 = lc->peak_valid ? peak : LC_DB_FLOOR_X10;
+}
+
+// Drops the slots that are over a minute old at time `now`.
+static void prv_age_peak(LevelCalc *lc, uint32_t now) {
+  const uint32_t slot = now / LC_PEAK_SLOT_S;
+  if (slot < lc->peak_slot || slot - lc->peak_slot >= LC_PEAK_SLOTS) {
+    prv_clear_peak(lc); // all too old, or the clock went backwards
+  } else {
+    for (uint32_t s = lc->peak_slot + 1; s <= slot; s++) {
+      lc->peak_slots[s % LC_PEAK_SLOTS] = LC_PEAK_EMPTY;
+    }
+  }
+  lc->peak_slot = slot;
+}
+
 void lc_init(LevelCalc *lc) {
   memset(lc, 0, sizeof(*lc));
   lc->smooth_dbfs_x10 = LC_DB_FLOOR_X10;
-  lc->peak_dbfs_x10 = LC_DB_FLOOR_X10;
+  prv_clear_peak(lc);
+  prv_update_peak(lc);
 }
 
 static void prv_close_second(LevelCalc *lc, LcResult *out) {
@@ -130,11 +159,12 @@ void lc_process(LevelCalc *lc, const int16_t *samples, size_t count, uint32_t no
   }
   lc->smooth_dbfs_x10 = lc_power_q8_to_dbfs_x10(lc->smooth_q8);
 
-  if (lc->smooth_valid && lc->smooth_n >= LC_WARMUP_FRAMES &&
-      (!lc->peak_valid || lc->smooth_dbfs_x10 > lc->peak_dbfs_x10)) {
-    lc->peak_dbfs_x10 = lc->smooth_dbfs_x10;
-    lc->peak_valid = true;
+  prv_age_peak(lc, now);
+  int32_t *slot = &lc->peak_slots[lc->peak_slot % LC_PEAK_SLOTS];
+  if (lc->smooth_valid && lc->smooth_n >= LC_WARMUP_FRAMES && lc->smooth_dbfs_x10 > *slot) {
+    *slot = lc->smooth_dbfs_x10;
   }
+  prv_update_peak(lc);
 
   // 1-second energy average on the wall-clock second grid
   if (!lc->sec_valid) {
@@ -173,6 +203,9 @@ void lc_flush(LevelCalc *lc, LcResult *out) {
 }
 
 void lc_reset_peak(LevelCalc *lc) {
-  lc->peak_valid = lc->smooth_valid;
-  lc->peak_dbfs_x10 = lc->smooth_valid ? lc->smooth_dbfs_x10 : LC_DB_FLOOR_X10;
+  prv_clear_peak(lc);
+  if (lc->smooth_valid) {
+    lc->peak_slots[lc->peak_slot % LC_PEAK_SLOTS] = lc->smooth_dbfs_x10;
+  }
+  prv_update_peak(lc);
 }

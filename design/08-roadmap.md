@@ -57,6 +57,7 @@ Sub-screens are windows inside the app, so the app keeps focus and the mic keeps
 ### Phone
 | ID | Feature | Status |
 |----|---------|--------|
+| R36 | **Week view**: per day the range and average level, time above the limit and the safe amount used. The last 7 days come from `samples`, older days from `day_levels` (see [09](09-phase2-steps.md)) | **Next** (owner, 2026-12-19) |
 | R12 | Month / 6-month / year views (Apple Health style range bars) | Later |
 | R13 | CSV export of samples | Later |
 | R14 | Weekly exposure summary notification | Later |
@@ -65,6 +66,7 @@ Sub-screens are windows inside the app, so the app keeps focus and the mic keeps
 | R25 | Home-screen widget with current level and today's dose | Later |
 | R26 | **Watch ↔ phone cross-check / best-effort calibration**: when both measure at the same time and both are uncovered, compare overlapping seconds, median offset, *suggest* (not force) a watch calibration offset. Never required | Later |
 | R34 | **Pocket / desk detection for the phone dose**: proximity + light sensor (+ orientation, motion) to classify *open* / *pocket or bag*; apply a cautious correction or flag the data as low-confidence. See §4 | Later (P2 candidate) |
+| R35 | **Measure the battery use of background measuring**: phone unplugged, screen mostly off, 1 to 2 hours with it on and the same time with it off, then compare Noise in `dumpsys batterystats`. If it is too much, consider measuring part of every minute (misses sound) | Later (owner, 2026-12-19) |
 | R27 | Dutch translation (watch + phone) | Later |
 
 ## 3. Notes on dose-based alerting (R28–R30), 2026-12-11

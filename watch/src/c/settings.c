@@ -89,6 +89,13 @@ bool settings_set_cal_offset(int32_t cal_offset_x10) {
   return true;
 }
 
+void settings_clear_cal_offset(void) {
+  s_settings.cal_offset_x10 = SETTINGS_CAL_OFFSET_DEFAULT_X10;
+  s_settings.calibrated = false;
+  persist_delete(PKEY_CAL_OFFSET); // its absence means "uncalibrated" (docs/protocol.md)
+  prv_changed();
+}
+
 void settings_set_alert(bool enabled, SettingsOrigin origin) {
   s_settings.alert_enabled = enabled;
   persist_write_bool(PKEY_ALERT, enabled);
