@@ -11,17 +11,30 @@ import io.github.nanne118.noise_android.watch.WatchProtocol.number
 import io.rebble.pebblekit2.client.DefaultPebbleSender
 import io.rebble.pebblekit2.client.PebbleSender
 import io.rebble.pebblekit2.common.model.PebbleDictionary
+import io.rebble.pebblekit2.common.model.PebbleDictionaryItem
 import io.rebble.pebblekit2.common.model.TransmissionResult
 import io.rebble.pebblekit2.common.model.WatchIdentifier
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.roundToInt
 
 data class WatchState(
     val levelDb: Double? = null,
     val peakDb: Double? = null,
     /** When the last level came in, on the clock that never jumps. */
     val receivedAt: Long = 0,
+    /** The calibration the watch says it uses now, or null if it has not said so yet. */
+    val offsetDb: Double? = null,
+    val calibrated: Boolean = false,
+    /** Unix time from which the watch's levels use [offsetDb]. */
+    val offsetSince: Long = 0,
 ) {
     /** The watch sends every second; after a few silent ones the value is no longer "now". */
     fun isLive(now: Long = SystemClock.elapsedRealtime()) = levelDb != null && now - receivedAt < 5_000
@@ -34,6 +47,7 @@ class WatchLink(
     private val settings: Settings,
 ) {
     private val _state = MutableStateFlow(WatchState())
+    private val calibrationReports = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val state = _state.asStateFlow()
 
     suspend fun onMessage(data: PebbleDictionary) {
@@ -49,6 +63,18 @@ class WatchLink(
             }
             samples.insert(listOf(Sample(WATCH, timestamp, level.toInt())))
         }
+        data.number(WatchProtocol.CAL_OFFSET)?.let { offset ->
+            _state.update {
+                val changed = it.offsetDb != offset / 10.0
+                it.copy(
+                    offsetDb = offset / 10.0,
+                    calibrated = data.number(WatchProtocol.CALIBRATED) == 1L,
+                    // The second being measured now may still mix both offsets, so skip it.
+                    offsetSince = if (changed) System.currentTimeMillis() / 1000 + 2 else it.offsetSince,
+                )
+            }
+            calibrationReports.tryEmit(Unit)
+        }
         // Sent only when the user picked another limit on the watch. The watch forgets that change
         // once we ack, so it has to be kept here.
         data.number(WatchProtocol.THRESHOLD)?.let { settings.setLimit((it / 10).toInt()) }
@@ -60,6 +86,34 @@ class WatchLink(
 
     /** Opens Noise on the watch. Returns what went wrong, or null. */
     suspend fun openWatchApp(): String? = send { startAppOnTheWatch(WatchProtocol.APP_UUID, null) }
+
+    /** Sends a calibration offset. Returns what went wrong, or null once the watch confirmed. */
+    suspend fun setOffset(db: Double) = calibrate(
+        mapOf(WatchProtocol.CAL_OFFSET to PebbleDictionaryItem.Int16((db * 10).roundToInt().toShort()))
+    )
+
+    /** Back to the watch's default offset. */
+    suspend fun clearOffset() = calibrate(mapOf(WatchProtocol.CALIBRATED to PebbleDictionaryItem.UInt8(0)))
+
+    /**
+     * "Success" only says that the message arrived. The watch may still refuse the value, so wait
+     * until it reports which offset it uses now.
+     */
+    private suspend fun calibrate(data: PebbleDictionary): String? = coroutineScope {
+        // Start listening before sending: the report can come in before the send returns.
+        val report = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeoutOrNull(10_000) { calibrationReports.first() }
+        }
+        val error = send { sendDataToPebble(WatchProtocol.APP_UUID, data, null) }
+        if (error != null) {
+            report.cancel()
+            error
+        } else if (report.await() == null) {
+            "The watch did not confirm. It may need the latest version of Noise."
+        } else {
+            null
+        }
+    }
 
     private suspend fun send(
         request: suspend PebbleSender.() -> Map<WatchIdentifier, TransmissionResult>?,

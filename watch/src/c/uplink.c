@@ -15,6 +15,10 @@ _Static_assert(sizeof(DbLogItem) == 6, "DataLogging item must be 6 bytes (docs/p
 static DataLoggingSessionRef s_log;
 static bool s_in_flight;
 static uint32_t s_in_flight_settings; // SETTINGS_DIRTY_* bits in the message in flight
+// The phone should hear which calibration offset is in use. Not a persisted "dirty" bit: it is
+// reported at every start anyway.
+static bool s_report_cal;
+static bool s_in_flight_cal;
 static uint32_t s_log_errors;
 
 static int32_t prv_tuple_int(const Tuple *t) {
@@ -42,7 +46,13 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
   }
   t = dict_find(iter, MESSAGE_KEY_CAL_OFFSET_X10);
   if (t) {
+    s_report_cal = true; // first, so the change below already sends the report
     settings_set_cal_offset(prv_tuple_int(t));
+  }
+  t = dict_find(iter, MESSAGE_KEY_CALIBRATED);
+  if (t && prv_tuple_int(t) == 0) {
+    s_report_cal = true;
+    settings_clear_cal_offset();
   }
   t = dict_find(iter, MESSAGE_KEY_ALERT_ENABLED);
   if (t) {
@@ -51,10 +61,12 @@ static void prv_inbox_received(DictionaryIterator *iter, void *context) {
       settings_set_alert(v == 1, SettingsOriginPhone);
     }
   }
+  uplink_kick(); // also answers when an offset was out of range and nothing changed
 }
 
 static void prv_outbox_sent(DictionaryIterator *iter, void *context) {
   s_in_flight = false;
+  s_in_flight_cal = false;
   if (s_in_flight_settings) {
     settings_clear_dirty(s_in_flight_settings);
     s_in_flight_settings = 0;
@@ -64,6 +76,8 @@ static void prv_outbox_sent(DictionaryIterator *iter, void *context) {
 static void prv_outbox_failed(DictionaryIterator *iter, AppMessageResult reason, void *context) {
   // Quiet by design: live values are best-effort, dirty settings stay dirty and are retried.
   s_in_flight = false;
+  s_report_cal = s_report_cal || s_in_flight_cal;
+  s_in_flight_cal = false;
   s_in_flight_settings = 0;
 }
 
@@ -74,7 +88,7 @@ static bool prv_can_send(void) {
 // Returns true if a settings message was started.
 static bool prv_send_settings(void) {
   const Settings *s = settings_get();
-  if (!s->dirty || !prv_can_send()) {
+  if ((!s->dirty && !s_report_cal) || !prv_can_send()) {
     return false;
   }
   DictionaryIterator *iter;
@@ -90,9 +104,16 @@ static bool prv_send_settings(void) {
     dict_write_uint8(iter, MESSAGE_KEY_ALERT_ENABLED, s->alert_enabled ? 1 : 0);
     bits |= SETTINGS_DIRTY_ALERT;
   }
+  const bool cal = s_report_cal;
+  if (cal) {
+    dict_write_int16(iter, MESSAGE_KEY_CAL_OFFSET_X10, (int16_t)s->cal_offset_x10);
+    dict_write_uint8(iter, MESSAGE_KEY_CALIBRATED, s->calibrated ? 1 : 0);
+  }
   dict_write_end(iter);
   if (app_message_outbox_send() == APP_MSG_OK) {
     s_in_flight = true;
+    s_in_flight_cal = cal;
+    s_report_cal = false; // cleared now, not on the ack: a newer offset may arrive in between
     s_in_flight_settings = bits;
     return true;
   }
@@ -116,6 +137,7 @@ void uplink_init(void) {
   connection_service_subscribe((ConnectionHandlers){
     .pebble_app_connection_handler = prv_connection_handler,
   });
+  s_report_cal = true;
   uplink_kick();
 }
 

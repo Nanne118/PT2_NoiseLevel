@@ -4,6 +4,9 @@ User-visible changes for each GitHub release. Add entries under *Unreleased* as 
 
 ## Unreleased
 
+- Tells the Noise phone app which calibration offset it uses, so the phone can confirm a change.
+- The phone app can remove the calibration again.
+
 ## 0.1.0 build 10 (2026-12-16)
 
 - First version of the Noise app for the Pebble Time 2: live sound level, level bar, peak, and an OK / Loud card against your own limit.

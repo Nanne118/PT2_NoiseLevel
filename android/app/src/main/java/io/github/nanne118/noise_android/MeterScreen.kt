@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.nanne118.noise_android.data.COMPARE_MIN_DB
+import io.github.nanne118.noise_android.data.COMPARE_MIN_SECONDS
 import io.github.nanne118.noise_android.data.ChartData
 import io.github.nanne118.noise_android.data.ChartRange
 import kotlin.math.roundToInt
@@ -71,6 +73,7 @@ fun MeterScreen(
     state: MeterState, watch: WatchView, chart: ChartData,
     onLimit: (Int) -> Unit, onResetPeak: () -> Unit, onRetry: () -> Unit,
     onRange: (ChartRange) -> Unit, onOpenWatch: () -> Unit,
+    onAdjustWatch: (Double) -> Unit, onMatchWatch: () -> Unit, onResetWatch: () -> Unit,
 ) = Page {
     Row {
         Text(
@@ -85,6 +88,9 @@ fun MeterScreen(
 
     WatchCard(watch, onOpenWatch)
     LevelChart(chart, state.limitDb, onRange)
+    if (watch.live && watch.offsetDb != null) {
+        CalibrationCard(watch, watch.offsetDb, onAdjustWatch, onMatchWatch, onResetWatch)
+    }
 
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text(
@@ -136,6 +142,36 @@ private fun WatchCard(watch: WatchView, onOpenWatch: () -> Unit) = Column(
             Text(if (watch.busy) "Opening..." else "Open on the watch")
         }
     }
+}
+
+@Composable
+private fun CalibrationCard(
+    watch: WatchView, offsetDb: Double,
+    onAdjust: (Double) -> Unit, onMatch: () -> Unit, onReset: () -> Unit,
+) = Column(
+    Modifier.fillMaxWidth().background(Card, RoundedCornerShape(20.dp)).padding(20.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    Text("Watch calibration", style = MaterialTheme.typography.titleLarge)
+    // Always what the watch reports, so this also shows whether a change got through.
+    Text("Offset on the watch: %.1f dB (%s)".format(offsetDb, if (watch.calibrated) "set by phone" else "default"))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton({ onAdjust(-1.0) }, enabled = !watch.busy) { Text("−1 dB") }
+        OutlinedButton({ onAdjust(1.0) }, enabled = !watch.busy) { Text("+1 dB") }
+        OutlinedButton(onReset, enabled = !watch.busy && watch.calibrated) { Text("Reset") }
+    }
+    val difference = watch.comparison.differenceDb
+    Text(
+        if (difference == null) {
+            "To match the watch to the phone, keep them side by side with steady sound above " +
+                "$COMPARE_MIN_DB dBA for $COMPARE_MIN_SECONDS seconds (now ${watch.comparison.seconds})."
+        } else {
+            "The phone reads %+.1f dB compared to the watch, over %d seconds.".format(difference, watch.comparison.seconds)
+        },
+        color = Color.Gray,
+    )
+    Button(onMatch, enabled = !watch.busy && difference != null) { Text("Match to phone") }
+    watch.message?.let { Text(it) }
 }
 
 @Composable

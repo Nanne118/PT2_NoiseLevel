@@ -5,9 +5,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.nanne118.noise_android.data.ChartData
 import io.github.nanne118.noise_android.data.ChartRange
+import io.github.nanne118.noise_android.data.Comparison
 import io.github.nanne118.noise_android.data.PHONE
 import io.github.nanne118.noise_android.data.Sample
 import io.github.nanne118.noise_android.data.WATCH
+import io.github.nanne118.noise_android.data.compare
 import io.github.nanne118.noise_android.data.splitAtGaps
 import io.github.nanne118.noise_android.data.toBuckets
 import kotlinx.coroutines.Dispatchers
@@ -19,12 +21,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 data class MeterState(
@@ -44,6 +48,9 @@ data class WatchView(
     /** Waiting for the watch to react to a button on the phone. */
     val busy: Boolean = false,
     val message: String? = null,
+    val offsetDb: Double? = null,
+    val calibrated: Boolean = false,
+    val comparison: Comparison = Comparison(),
 )
 
 /** "Loud" starts at the limit and ends only 1 dB below it, so it does not flicker. */
@@ -69,7 +76,8 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
         val live = state.isLive()
         WatchView(
             live, state.levelDb.takeIf { live }, state.peakDb.takeIf { live },
-            request.busy, request.message.takeIf { !live },
+            request.busy, request.message, state.offsetDb, state.calibrated,
+            if (live) compareSince(maxOf(state.offsetSince, now() - 300)) else Comparison(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), WatchView())
 
@@ -139,9 +147,34 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
         if (request.value.busy) return
         viewModelScope.launch {
             request.value = Request(busy = true)
-            request.value = Request(message = link.openWatchApp() ?: "Opened. Waiting for the first level...")
+            val error = link.openWatchApp()
+            request.value = Request(message = error ?: "Opened. Waiting for the first level...")
+            if (error == null) {
+                withTimeoutOrNull(10_000) { link.state.first { it.isLive() } }
+                    ?.let { request.value = Request() }
+            }
         }
     }
+
+    /** Changes the watch's calibration by [db], starting from the offset the watch reported. */
+    fun adjustWatch(db: Double) {
+        val offset = link.state.value.offsetDb ?: return
+        calibrate { link.setOffset((offset + db).coerceIn(0.0, 200.0)) } // the range the watch accepts
+    }
+
+    fun matchWatchToPhone() = watch.value.comparison.differenceDb?.let(::adjustWatch)
+
+    fun resetWatchCalibration() = calibrate { link.clearOffset() }
+
+    private fun calibrate(send: suspend () -> String?) {
+        if (request.value.busy) return
+        viewModelScope.launch {
+            request.value = Request(busy = true, message = "Sending to the watch...")
+            request.value = Request(message = send() ?: "Confirmed by the watch.")
+        }
+    }
+
+    private suspend fun compareSince(from: Long) = compare(samples.since(PHONE, from), samples.since(WATCH, from))
 
     private fun now() = System.currentTimeMillis() / 1000
 

@@ -1,9 +1,11 @@
 package io.github.nanne118.noise_android
 
+import io.github.nanne118.noise_android.data.Comparison
 import io.github.nanne118.noise_android.data.PHONE
 import io.github.nanne118.noise_android.data.Point
 import io.github.nanne118.noise_android.data.Sample
 import io.github.nanne118.noise_android.data.WATCH
+import io.github.nanne118.noise_android.data.compare
 import io.github.nanne118.noise_android.data.splitAtGaps
 import io.github.nanne118.noise_android.data.toBuckets
 import io.github.nanne118.noise_android.watch.WatchProtocol
@@ -47,6 +49,14 @@ class HistoryTest {
             listOf(Sample(WATCH, 0x81020304, 725), Sample(WATCH, 0x81020305, -15)),
             WatchProtocol.parseLog(ByteArray(bytes.size) { bytes[it].toByte() }),
         )
+    }
+
+    @Test
+    fun comparisonIsTheMedianOfSharedLoudSeconds() {
+        val phone = List(30) { Sample(PHONE, 100L + it, 700) } + Sample(PHONE, 200, 400)
+        val watch = List(30) { Sample(WATCH, 105L + it, if (it == 3) 1000 else 655) } + Sample(WATCH, 200, 100)
+        assertEquals(Comparison(25, 4.5), compare(phone, watch))
+        assertEquals(Comparison(19), compare(phone, watch.take(19)))
     }
 
     @Test
