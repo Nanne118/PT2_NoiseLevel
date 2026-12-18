@@ -193,18 +193,18 @@ fun SettingsScreen(
     }
     CalibrationCard(watch, onOpenWatch, onAdjustWatch, onMatchWatch, onResetWatch)
     var about by rememberSaveable { mutableStateOf(false) }
-    Row(
+    Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).clickable { about = true }.padding(20.dp),
-        Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text("About the measurements", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Version ${BuildConfig.VERSION_NAME} build ${BuildConfig.VERSION_CODE} (${BuildConfig.GIT_COMMIT})",
-                color = Color.Gray, style = MaterialTheme.typography.bodyMedium,
-            )
+        Text(
+            "Version ${BuildConfig.VERSION_NAME} build ${BuildConfig.VERSION_CODE} (${BuildConfig.GIT_COMMIT})",
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+        )
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Text("About the measurements")
+            Icon(painterResource(R.drawable.ic_info), "Details", Modifier.size(20.dp), tint = Color.Gray)
         }
-        Icon(painterResource(R.drawable.ic_info), "Details", Modifier.size(20.dp), tint = Color.Gray)
     }
     if (about) InfoDialog("About the measurements", ABOUT) { about = false }
 }
