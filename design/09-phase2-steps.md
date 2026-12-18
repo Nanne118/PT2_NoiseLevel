@@ -9,7 +9,7 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 | 3 | Store 1-second levels (Room) and show a graph of phone and watch | In progress |
 | 4 | Daily noise dose (NIOSH) and the 3-minute alert | |
 | 5 | Settings: custom limit, calibration offset | |
-| 6 | **Watch link** (from Phase 3): show and store the watch's levels, open the watch app from the phone | In progress |
+| 6 | **Watch link** (from Phase 3): show and store the watch's levels, open the watch app from the phone | Receiving and storing works on the real phone and watch, 2026-12-18 (build 20), also with the phone locked: one level per second. Not yet seen on the phone screen |
 | 7 | **Calibration link** (basic): send an offset to the watch and get it confirmed | Round trip works on the real phone and watch, 2026-12-18 (build 20): +1, -1, reset, and asking for the current offset. "Match to phone" not tried yet |
 
 ## Step 1 design
