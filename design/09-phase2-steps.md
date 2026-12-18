@@ -6,11 +6,11 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 |---|---|---|
 | 1 | **Live meter**: one screen, measures only while open | Done. Confirmed on the phone 2026-12-16 (build 13): quiet room, speech and typing stay OK, clapping shows Loud, measuring resumes after switching apps |
 | 2 | Measure in the background: foreground service with a notification and a Stop button | After 3 and 6 (owner's choice, 2026-12-18) |
-| 3 | Store 1-second levels (Room) and show a graph of phone and watch | In progress |
+| 3 | Store 1-second levels (Room) and show a graph of phone and watch | Both lines seen on the real phone, 2026-12-18. Open: filling in seconds measured out of range |
 | 4 | Daily noise dose (NIOSH) and the 3-minute alert | |
 | 5 | Settings: custom limit, calibration offset | |
-| 6 | **Watch link** (from Phase 3): show and store the watch's levels, open the watch app from the phone | Receiving and storing works on the real phone and watch, 2026-12-18 (build 20), also with the phone locked: one level per second. Not yet seen on the phone screen |
-| 7 | **Calibration link** (basic): send an offset to the watch and get it confirmed | Round trip works on the real phone and watch, 2026-12-18 (build 20): +1, -1, reset, and asking for the current offset. "Match to phone" not tried yet |
+| 6 | **Watch link** (from Phase 3): show and store the watch's levels, open the watch app from the phone | Receiving and storing works on the real phone and watch, 2026-12-18 (build 20), also with the phone locked: one level per second. Shown next to the phone's level; "Open on the watch" works |
+| 7 | **Calibration link** (basic): send an offset to the watch and get it confirmed | Round trip works on the real phone and watch, 2026-12-18 (build 20): +1, -1, reset, and asking for the current offset. "Match to phone" applied +17.4 dB, the median of stored pairs that differed by -7 to +30 dB: the link works, but such a match is not trustworthy |
 
 ## Step 1 design
 - `Microphone`: 48 kHz mono, 20 ms blocks. Uses `UNPROCESSED` when the phone offers it, otherwise `VOICE_RECOGNITION`.

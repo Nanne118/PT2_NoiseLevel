@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -86,18 +87,20 @@ fun LevelChart(chart: ChartData, limitDb: Int, onRange: (ChartRange) -> Unit) = 
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Without a touch, the newest point, unless that source stopped a while ago.
+        // Without a touch, the newest point, unless that source stopped. A point carries the start
+        // time of its bucket, so the bucket still being filled is at most one bucket old.
         fun value(points: List<Point>): String {
             val time = moment ?: (chart.from + range.seconds)
             return points.minByOrNull { abs(it.time - time) }
-                ?.takeIf { abs(it.time - time) <= maxOf(2 * range.bucket, 4) }?.db?.roundToInt()?.toString() ?: "--"
+                ?.takeIf { abs(it.time - time) <= maxOf(range.bucket, 4) }?.db?.roundToInt()?.toString() ?: "--"
         }
         Legend(PhoneLine, "Phone ${value(phone)} dBA")
         Legend(WatchLine, "Watch ${value(watch)} dB")
-        Text(moment?.let { time(it, range) } ?: "Now", color = Ink)
+        Text(moment?.let { time(it, range) } ?: if (range.bucket > 1) "Latest average" else "Now", color = Ink)
     }
 
     val measurer = rememberTextMeasurer()
+    val background = MaterialTheme.colorScheme.background
     val labelStyle = TextStyle(color = Ink, fontSize = 12.sp)
     val current by rememberUpdatedState(chart)
     val description = "Graph of the last ${range.label}: " + listOf("phone" to phone, "watch" to watch)
@@ -150,7 +153,6 @@ fun LevelChart(chart: ChartData, limitDb: Int, onRange: (ChartRange) -> Unit) = 
         val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
         drawLine(Ink, Offset(left, limitY), Offset(size.width, limitY), 1.5.dp.toPx(), pathEffect = dash)
         val limit = measurer.measure("Limit $limitDb", labelStyle)
-        drawText(limit, topLeft = Offset(size.width - limit.size.width, limitY - limit.size.height))
 
         for ((lines, color) in listOf(chart.phone to PhoneLine, chart.watch to WatchLine)) {
             for (line in lines) {
@@ -163,6 +165,10 @@ fun LevelChart(chart: ChartData, limitDb: Int, onRange: (ChartRange) -> Unit) = 
                 drawPath(path, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         }
+        // Last and on a background, so that the lines do not run through the text.
+        val limitAt = Offset(size.width - limit.size.width, limitY - limit.size.height - 2.dp.toPx())
+        drawRect(background, limitAt, Size(limit.size.width.toFloat(), limit.size.height.toFloat()))
+        drawText(limit, topLeft = limitAt)
         moment?.let { drawLine(Color.White, Offset(x(it), 0f), Offset(x(it), bottom), 1.dp.toPx()) }
     }
     if (range.bucket > 1) {
