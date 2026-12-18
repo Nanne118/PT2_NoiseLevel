@@ -38,6 +38,10 @@ class WatchListenerService : BasePebbleListenerService() {
         watchappUUID: UUID, session: DataLogSession, watch: WatchIdentifier,
     ): ReceiveResult = ReceiveResult.Ack // nothing to do: every batch is already stored
 
+    override fun onAppOpened(watchappUUID: UUID, watch: WatchIdentifier) {
+        if (watchappUUID == WatchProtocol.APP_UUID) link.onAppOpened()
+    }
+
     override fun onAppClosed(watchappUUID: UUID, watch: WatchIdentifier) {
         if (watchappUUID == WatchProtocol.APP_UUID) link.onAppClosed()
     }

@@ -26,6 +26,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 data class WatchState(
+    /** Noise is open on the watch. It can be open without measuring, see [isLive]. */
+    val appOpen: Boolean = false,
     val levelDb: Double? = null,
     val peakDb: Double? = null,
     /** When the last level came in, on the clock that never jumps. */
@@ -51,6 +53,8 @@ class WatchLink(
     val state = _state.asStateFlow()
 
     suspend fun onMessage(data: PebbleDictionary) {
+        // Any message proves that the app is open, also when this process missed the opening.
+        _state.update { it.copy(appOpen = true) }
         val level = data.number(WatchProtocol.DB)
         val timestamp = data.number(WatchProtocol.TIMESTAMP)
         if (level != null && timestamp != null) {
@@ -73,6 +77,7 @@ class WatchLink(
                     offsetSince = if (changed) System.currentTimeMillis() / 1000 + 2 else it.offsetSince,
                 )
             }
+            Log.i(TAG, "watch reports offset $offset, calibrated ${data.number(WatchProtocol.CALIBRATED)}")
             calibrationReports.tryEmit(Unit)
         }
         // Sent only when the user picked another limit on the watch. The watch forgets that change
@@ -82,7 +87,9 @@ class WatchLink(
 
     suspend fun onLog(data: ByteArray) = samples.insert(WatchProtocol.parseLog(data))
 
-    fun onAppClosed() = _state.update { it.copy(levelDb = null, peakDb = null) }
+    fun onAppOpened() = _state.update { it.copy(appOpen = true) }
+
+    fun onAppClosed() = _state.update { it.copy(appOpen = false, levelDb = null, peakDb = null) }
 
     /** Opens Noise on the watch. Returns what went wrong, or null. */
     suspend fun openWatchApp(): String? = send { startAppOnTheWatch(WatchProtocol.APP_UUID, null) }

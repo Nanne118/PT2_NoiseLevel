@@ -88,7 +88,7 @@ fun MeterScreen(
 
     WatchCard(watch, onOpenWatch)
     LevelChart(chart, state.limitDb, onRange)
-    if (watch.live && watch.offsetDb != null) {
+    if (watch.appOpen && watch.offsetDb != null) {
         CalibrationCard(watch, watch.offsetDb, onAdjustWatch, onMatchWatch, onResetWatch)
     }
 
@@ -137,7 +137,13 @@ private fun WatchCard(watch: WatchView, onOpenWatch: () -> Unit) = Column(
             color = Color.Gray,
         )
     } else {
-        Text(watch.message ?: "Not measuring. Noise has to be open on the watch.", color = Color.Gray)
+        // A notification over the app takes the microphone away from it.
+        val reason = if (watch.appOpen) {
+            "Noise is open on the watch but not measuring. Something may be in front of it: press BACK on the watch."
+        } else {
+            watch.message ?: "Not measuring. Noise has to be open on the watch."
+        }
+        Text(reason, color = Color.Gray)
         Button(onOpenWatch, enabled = !watch.busy) {
             Text(if (watch.busy) "Opening..." else "Open on the watch")
         }
