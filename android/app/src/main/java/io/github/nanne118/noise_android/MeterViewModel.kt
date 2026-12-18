@@ -97,10 +97,13 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             request.value = Request(busy = true)
             val error = link.openWatchApp()
-            request.value = Request(message = error ?: "Opened. Waiting for the first level...")
-            if (error == null) {
+            if (error != null) {
+                show(error)
+            } else {
+                val waiting = Request(message = "Opened. Waiting for the first level...")
+                request.value = waiting
                 withTimeoutOrNull(10_000) { link.state.first { it.isLive() } }
-                    ?.let { request.value = Request() }
+                request.compareAndSet(waiting, Request())
             }
         }
     }
@@ -119,11 +122,19 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
         if (request.value.busy) return
         viewModelScope.launch {
             request.value = Request(busy = true, message = "Sending to the watch...")
-            val result = Request(message = send() ?: "Confirmed by the watch.")
-            request.value = result
-            delay(5_000) // long enough to read; after that the card needs the room for the match
-            request.compareAndSet(result, Request())
+            show(send() ?: "Confirmed by the watch.")
         }
+    }
+
+    /**
+     * Shows a result long enough to read. It must not stay: "no watch is connected" may be out of
+     * date seconds later, and the calibration card needs the room for the match.
+     */
+    private suspend fun show(message: String) {
+        val result = Request(message = message)
+        request.value = result
+        delay(5_000)
+        request.compareAndSet(result, Request())
     }
 
     private suspend fun compareSince(from: Long) = compare(samples.since(PHONE, from), samples.since(WATCH, from))
