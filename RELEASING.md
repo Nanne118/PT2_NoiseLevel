@@ -18,7 +18,7 @@ If only docs changed after the build the owner tested, release the tested build 
 
 ## Android app
 
-The phone app follows the same rules, with its version in `android/app/build.gradle.kts` and its own [changelog](android/CHANGELOG.md). Install test builds with `.\scripts\install-apk.ps1`. There is no release script for it yet. The watch and phone versions move separately, but build numbers come from the same commit count.
+The phone app follows the same rules, with its version in `android/app/build.gradle.kts` and its own [changelog](android/CHANGELOG.md). Install test builds with `.\scripts\install-apk.ps1`. There is no release script for it yet: build from `main`, publish the APK by hand as a pre-release with tag `android-v<x.y.z>-build.<n>`, and move the changelog entries. Until it has a permanent signing key, the notes must say it is a test build. The watch and phone versions move separately, but build numbers come from the same commit count.
 
 ## Changelog
 
