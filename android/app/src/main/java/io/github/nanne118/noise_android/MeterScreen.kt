@@ -2,11 +2,13 @@ package io.github.nanne118.noise_android
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -27,17 +31,25 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,6 +79,14 @@ fun NoiseTheme(content: @Composable () -> Unit) = MaterialTheme(
     Surface(Modifier.fillMaxSize(), content = content)
 }
 
+private val ABOUT = listOf(
+    "Accuracy" to "Levels are approximate: this phone's microphone is not calibrated yet, and real phones differ " +
+        "by several dB. The watch reads deep sounds higher than the phone.",
+    "When it measures" to "While Noise is open, or in the background if you switch that on. In a pocket or bag " +
+        "the phone reads lower than what you hear.",
+    "Privacy" to "Audio is never stored or sent. Noise keeps one level per second on this phone.",
+)
+
 enum class Tab(val label: String, val icon: Int) {
     METER("Meter", R.drawable.ic_tab_meter),
     GRAPH("Graph", R.drawable.ic_tab_graph),
@@ -94,18 +114,22 @@ fun Tabs(selected: Tab, onSelect: (Tab) -> Unit, content: @Composable () -> Unit
 }
 
 @Composable
-fun GraphScreen(chart: ChartData, exposure: Exposure, limitDb: Int, onRange: (ChartRange) -> Unit) = Page {
-    LevelChart(chart, limitDb, onRange)
-    ExposureCard(exposure, limitDb)
+fun GraphScreen(chart: ChartData, exposure: Exposure, limitDb: Int, onRange: (ChartRange) -> Unit) = BoxWithConstraints {
+    // The graph fills what is left, so nothing scrolls. Only a low window, as in landscape, has to.
+    val fits = maxHeight >= 480.dp
+    Page(scroll = !fits) {
+        LevelChart(chart, limitDb, if (fits) Modifier.weight(1f) else Modifier.height(340.dp), onRange)
+        ExposureCard(exposure, limitDb)
+    }
 }
 
 @Composable
-private fun Page(content: @Composable () -> Unit) = Column(
+private fun Page(scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) = Column(
     Modifier
         .fillMaxSize()
         .safeDrawingPadding()
-        .verticalScroll(rememberScrollState())
-        .padding(24.dp),
+        .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+        .padding(horizontal = 24.dp, vertical = 16.dp),
     verticalArrangement = Arrangement.spacedBy(20.dp),
 ) {
     Text("Noise", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -115,7 +139,7 @@ private fun Page(content: @Composable () -> Unit) = Column(
 @Composable
 fun MeterScreen(
     state: MeterState, watch: WatchView,
-    onResetPeak: () -> Unit, onRetry: () -> Unit, onOpenWatch: () -> Unit,
+    onResetPeak: () -> Unit, onRetry: () -> Unit, onOpenWatch: () -> Unit, onBackground: (Boolean) -> Unit,
 ) = Page {
     Row {
         Text(
@@ -145,6 +169,13 @@ fun MeterScreen(
         }
         OutlinedButton(onResetPeak) { Text("Reset peak") }
     }
+    Row(
+        Modifier.fillMaxWidth().toggleable(state.background, role = Role.Switch, onValueChange = onBackground),
+        Arrangement.SpaceBetween, Alignment.CenterVertically,
+    ) {
+        Text("Measure in background", style = MaterialTheme.typography.titleMedium)
+        Switch(state.background, onCheckedChange = null) // the whole row reacts to a tap
+    }
 }
 
 @Composable
@@ -161,47 +192,51 @@ fun SettingsScreen(
         }
     }
     CalibrationCard(watch, onOpenWatch, onAdjustWatch, onMatchWatch, onResetWatch)
-    Spacer(Modifier.height(8.dp))
-    Text(
-        "Approximate: this phone's microphone is not calibrated yet. Deep sounds read higher on the watch. " +
-            "Noise measures only while it is open. It keeps one level per second on this phone for " +
-            "the graph and the safe amount. Audio is never stored or sent.\n\n" +
-            "${BuildConfig.VERSION_NAME} build ${BuildConfig.VERSION_CODE} (${BuildConfig.GIT_COMMIT})",
-        style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
-    )
+    var about by rememberSaveable { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).clickable { about = true }.padding(20.dp),
+        Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("About the measurements", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Version ${BuildConfig.VERSION_NAME} build ${BuildConfig.VERSION_CODE} (${BuildConfig.GIT_COMMIT})",
+                color = Color.Gray, style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Icon(painterResource(R.drawable.ic_info), "Details", Modifier.size(20.dp), tint = Color.Gray)
+    }
+    if (about) InfoDialog("About the measurements", ABOUT) { about = false }
 }
 
 /**
  * The watch's level under the phone's, on the same scale so that the two can be compared. Smaller
- * and in the watch's colour from the graph, so that it is clear which one is the phone.
+ * and in the watch's colour from the graph, so that it is clear which one is the phone. It keeps
+ * its height when the watch stops, so that the rest of the screen does not jump.
  */
 @Composable
 private fun WatchLevel(watch: WatchView, limitDb: Int, onOpenWatch: () -> Unit) = Column(
-    verticalArrangement = Arrangement.spacedBy(6.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
 ) {
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        Text("Watch", Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium)
-        // "dB", not "dBA": the watch only cuts the lowest tones, it does not A-weight.
-        Text(
-            "${watch.levelDb?.roundToInt() ?: "--"} dB",
-            Modifier.alignByBaseline(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-        )
+    Row(Modifier.fillMaxWidth().height(48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Text("Watch", style = MaterialTheme.typography.titleMedium)
+        if (watch.live) {
+            // "dB", not "dBA": the watch only cuts the lowest tones, it does not A-weight.
+            Text(
+                "${watch.levelDb?.roundToInt() ?: "--"} dB", Modifier.weight(1f), textAlign = TextAlign.End,
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+            )
+        } else {
+            // A notification over the app takes the microphone away from it.
+            val reason = watch.message ?: if (watch.appOpen) "Covered: press BACK on the watch" else "Not measuring"
+            Text(reason, Modifier.weight(1f), Color.Gray, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onOpenWatch, enabled = !watch.busy) { Text(if (watch.busy) "Opening..." else "Open") }
+        }
     }
     LevelBar(watch.levelDb, watch.peakDb, limitDb, WatchLine, 22.dp)
-    if (!watch.live) {
-        // A notification over the app takes the microphone away from it.
-        val reason = if (watch.appOpen) {
-            "Noise is open on the watch but not measuring. Something may be in front of it: press BACK on the watch."
-        } else {
-            watch.message ?: "Not measuring. Noise has to be open on the watch."
-        }
-        Text(reason, color = Color.Gray)
-        OutlinedButton(onOpenWatch, enabled = !watch.busy) {
-            Text(if (watch.busy) "Opening..." else "Open on the watch")
-        }
-    }
 }
 
+/** Always the same rows, with room for the longest text, so that nothing jumps while it changes. */
 @Composable
 private fun CalibrationCard(
     watch: WatchView, onOpenWatch: () -> Unit,
@@ -210,40 +245,42 @@ private fun CalibrationCard(
     Modifier.fillMaxWidth().background(Card, RoundedCornerShape(20.dp)).padding(20.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
-    Text("Watch calibration", style = MaterialTheme.typography.titleLarge)
-    val offsetDb = watch.offsetDb
-    if (!watch.appOpen || offsetDb == null) {
-        // The watch app takes and confirms a change only while it is open.
-        Text(watch.message ?: "Noise has to be open on the watch to calibrate it.", color = Color.Gray)
-        OutlinedButton(onOpenWatch, enabled = !watch.busy) {
-            Text(if (watch.busy) "Opening..." else "Open on the watch")
-        }
-        return@Column
-    }
-    // Always what the watch reports, so this also shows whether a change got through.
-    Text("Offset on the watch: %.1f dB (%s)".format(offsetDb, if (watch.calibrated) "set by phone" else "default"))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton({ onAdjust(-1.0) }, enabled = !watch.busy) { Text("−1 dB") }
-        OutlinedButton({ onAdjust(1.0) }, enabled = !watch.busy) { Text("+1 dB") }
-        OutlinedButton(onReset, enabled = !watch.busy && watch.calibrated) { Text("Reset") }
-    }
+    // The watch app takes and confirms a change only while it is open.
+    val ready = watch.appOpen && watch.offsetDb != null
+    val enabled = ready && !watch.busy
     val comparison = watch.comparison
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        Text("Watch calibration", Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium)
+        // Always what the watch reports, so this also shows whether a change got through.
+        Text(
+            if (ready) "%.1f dB".format(watch.offsetDb) else "--", Modifier.alignByBaseline(),
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton({ onAdjust(-1.0) }, enabled = enabled) { Text("−1 dB") }
+        OutlinedButton({ onAdjust(1.0) }, enabled = enabled) { Text("+1 dB") }
+        OutlinedButton(onReset, enabled = enabled && watch.calibrated) { Text("Reset") }
+    }
     Text(
         when {
+            watch.message != null -> watch.message
+            !ready -> "Noise has to be open on the watch to calibrate it."
             comparison.differenceDb == null ->
-                "To match the watch to the phone, keep them side by side with steady sound above " +
-                    "$COMPARE_MIN_DB dBA, such as a fan, for $COMPARE_MIN_SECONDS seconds (now ${comparison.seconds})."
+                "Lay the watch next to the phone, with steady sound above $COMPARE_MIN_DB dBA such as a fan: " +
+                    "${comparison.seconds} of $COMPARE_MIN_SECONDS seconds."
             !comparison.steady ->
-                ("Too unsteady to match: the difference between phone and watch varied by %.1f dB in the last " +
-                    "minute, and %.0f is the most allowed. Use steady sound, such as a fan, and keep both still.")
+                "Too unsteady to match: the difference varied by %.1f dB (%.0f at most). Keep both still, with steady sound."
                     .format(comparison.spreadDb, COMPARE_MAX_SPREAD_DB)
-            else -> "Steady enough. The phone reads %+.1f dB compared to the watch, over %d seconds."
-                .format(comparison.differenceDb, comparison.seconds)
+            else -> "Steady. The phone reads %+.1f dB compared to the watch.".format(comparison.differenceDb)
         },
-        color = Color.Gray,
+        color = Color.Gray, minLines = 3, style = MaterialTheme.typography.bodyMedium,
     )
-    Button(onMatch, enabled = !watch.busy && comparison.steady) { Text("Match to phone") }
-    watch.message?.let { Text(it) }
+    if (ready) {
+        Button(onMatch, enabled = enabled && comparison.steady) { Text("Match to phone") }
+    } else {
+        Button(onOpenWatch, enabled = !watch.busy) { Text(if (watch.busy) "Opening..." else "Open on the watch") }
+    }
 }
 
 @Composable

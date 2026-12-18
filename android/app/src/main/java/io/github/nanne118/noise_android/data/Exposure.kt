@@ -1,6 +1,8 @@
 package io.github.nanne118.noise_android.data
 
 import androidx.room.ColumnInfo
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.math.pow
 
 /** How many seconds were measured at one level. */
@@ -37,4 +39,15 @@ fun exposure(today: List<LevelSeconds>, limitDb: Int, recentDb: Double?): Exposu
         averageAboveLimit = energyAverage(above),
         recentDb = recentDb,
     )
+}
+
+/**
+ * From midnight, local time. Phone only: the watch is not A-weighted, and one bump against it can
+ * read above 110 dB, which would use up a large part of the day's safe amount in a second.
+ */
+suspend fun SampleDao.exposureToday(limitDb: Int): Exposure {
+    val midnight = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toEpochSecond()
+    val today = secondsPerLevel(PHONE, midnight, minOf(limitDb, DOSE_MIN_DB) * 10)
+    val recent = since(PHONE, System.currentTimeMillis() / 1000 - 60).map { LevelSeconds(it.dbX10, 1) }
+    return exposure(today, limitDb, recent.takeIf { it.size >= 20 }?.let(::energyAverage))
 }

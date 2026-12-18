@@ -14,5 +14,6 @@ class NoiseApp : Application() {
     val samples by lazy {
         Room.databaseBuilder(this, NoiseDatabase::class.java, "noise.db").build().samples()
     }
+    val meter by lazy { NoiseMeter(this, samples, settings) }
     val watchLink by lazy { WatchLink(this, samples, settings) }
 }

@@ -5,7 +5,7 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 | Step | What | Status |
 |---|---|---|
 | 1 | **Live meter**: one screen, measures only while open | Done. Confirmed on the phone 2026-12-16 (build 13): quiet room, speech and typing stay OK, clapping shows Loud, measuring resumes after switching apps |
-| 2 | Measure in the background: foreground service with a notification and a Stop button | After 3 and 6 (owner's choice, 2026-12-18) |
+| 2 | Measure in the background: foreground service with a notification and a Stop button | Built 2026-12-18. To check: a long run with the screen off, and the battery use |
 | 3 | Store 1-second levels (Room) and show a graph of phone and watch | Both lines seen on the real phone, 2026-12-18. Open: filling in seconds measured out of range |
 | 4 | Daily noise dose (NIOSH) and the 3-minute alert | Dose built 2026-12-18, under the graph. It only covers time with Noise open until step 2 is done. Alert: not yet |
 | 5 | Settings: custom limit, calibration offset | |
@@ -30,6 +30,14 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 - The watch level is marked "dB", not "dBA": the watch cuts low tones but does not A-weight.
 - The database is excluded from cloud backup, so levels do not leave the phone by themselves.
 - Not done: the phone does not push its own limit to the watch. It does take over a limit chosen on the watch.
+
+## Step 2 design: background (2026-12-18)
+- `NoiseMeter` (one per app) measures while the app is on screen or `MeasureService` runs, so switching between the two leaves no gap.
+- `MeasureService` is a foreground service of type microphone. Android only lets it use the microphone when it is started from the screen, so it does not come back by itself after a restart of the phone.
+- It never measures unseen: the notification has a Stop button, and swiping it away stops the service.
+- The notification asks to be a Live Update (Android 16+, "promoted ongoing"): a chip in the status bar with the level. Needs an ongoing notification with a title, a standard style, no custom views and a channel above "min". Samsung and the user decide whether it is shown.
+- Battery: no notification updates while the screen is off, and levels are written every 30 s instead of every second. Recording itself keeps the processor awake; measuring only part of every minute would save more but would miss sound.
+- Open: stored levels are never removed (about 86,400 rows a day when measuring all day).
 
 ## Step 4 design: dose (2026-12-18)
 - NIOSH as in 06: 8 h at 85 dBA, 3 dB exchange rate, from 80 dBA. The day starts at midnight, local time.

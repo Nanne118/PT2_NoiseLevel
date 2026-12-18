@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- No internet permission: nothing leaves the phone. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Measuring in the background, with a notification that shows it -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.microphone" />
 
     <application
@@ -20,6 +25,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".MeasureService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <!-- The Pebble app binds to this to deliver messages and logs from the watch. It has to be
              exported for that; PebbleKit drops calls that do not come from the Pebble app. -->

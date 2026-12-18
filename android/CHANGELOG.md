@@ -13,5 +13,7 @@ User-visible changes of the phone app. The watch app has its own [CHANGELOG.md](
 - Shows how much of today's safe amount of sound you have used (NIOSH guideline), how long you were above your limit, and how much safe time is left at the current level. Counts only what the phone measured.
 - The peak is the highest level of the last minute.
 - A limit chosen on the watch is taken over by the phone.
-- Measures only while the app is open. It keeps one level per second on the phone, outside cloud backups. Audio is never stored or sent.
+- Can keep measuring in the background. A notification shows the level and a Stop button, and on phones that support it also a chip in the status bar. Swiping the notification away stops it too.
+- Explanations open from an info button, so the screens fit without scrolling.
+- Otherwise measures only while the app is open. It keeps one level per second on the phone, outside cloud backups. Audio is never stored or sent.
 - Levels are approximate until calibration is added.
