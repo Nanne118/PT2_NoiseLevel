@@ -5,6 +5,7 @@ User-visible changes of the phone app. The watch app has its own [CHANGELOG.md](
 ## Unreleased
 
 - New *Week* choice in the Graph tab: for each of the last 7 days the lowest, highest and average level, how long you were at or above your limit, how much of the safe amount you used, and how long the phone measured. Tap a day for its details.
+- New alert: a notification when the average of the last 3 minutes reaches your limit, once per loud period. It works while Noise measures, also in the background. On by default; switch it off in Settings.
 
 ## 0.2.0 build 36 (2026-12-19)
 

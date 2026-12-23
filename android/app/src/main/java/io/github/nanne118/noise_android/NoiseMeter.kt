@@ -37,10 +37,12 @@ fun isLoud(levelDb: Double?, limitDb: Int, wasLoud: Boolean): Boolean =
  * Measures while the app is on screen, or while [MeasureService] runs. There is one for the whole
  * app, so going from one to the other does not interrupt the measurement. Call it on the main thread.
  */
-class NoiseMeter(context: Context, private val samples: SampleDao, settings: Settings) {
+class NoiseMeter(context: Context, private val samples: SampleDao, private val settings: Settings) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val microphone = Microphone(context)
     private val peak = RollingPeak()
+    private val alert = LoudAlert()
+    private val notification = LoudNotification(context)
     private val unsaved = mutableListOf<Sample>()
     private var job: Job? = null
     private var visible = false
@@ -120,6 +122,8 @@ class NoiseMeter(context: Context, private val samples: SampleDao, settings: Set
     private fun store(timestamp: Long, db: Double) {
         scope.launch {
             unsaved += Sample(PHONE, timestamp, (db * 10).roundToInt())
+            val limit = settings.limitDb.value
+            alert.add(timestamp, db, limit, settings.alert.value)?.let { notification.show(it, limit) }
             // Nobody is looking at the graph in the background, so write less often to save battery.
             if (visible || unsaved.size >= BACKGROUND_BATCH) save()
         }

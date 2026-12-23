@@ -49,6 +49,7 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
     private val link = getApplication<NoiseApp>().watchLink
     private val meter = getApplication<NoiseApp>().meter
     val state = meter.state
+    val alert = settings.alert
 
     private data class Request(val busy: Boolean = false, val message: String? = null)
     private val request = MutableStateFlow(Request())
@@ -97,6 +98,8 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
     fun resetPeak() = meter.resetPeak()
 
     fun setLimit(db: Int) = settings.setLimit(db)
+
+    fun setAlert(on: Boolean) = settings.setAlert(on)
 
     fun setRange(value: ChartRange) { range.value = value }
 
