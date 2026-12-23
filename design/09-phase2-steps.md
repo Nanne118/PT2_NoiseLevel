@@ -7,7 +7,7 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 | 1 | **Live meter**: one screen, measures only while open | Done. Confirmed on the phone 2026-12-16 (build 13): quiet room, speech and typing stay OK, clapping shows Loud, measuring resumes after switching apps |
 | 2 | Measure in the background: foreground service with a notification and a Stop button | Built 2026-12-18, runs on the real phone. The status bar chip shows on One UI 9 (confirmed by the owner, 2026-12-19). Open: a long run with the screen off. Battery use: later (R35) |
 | 3 | Store 1-second levels (Room) and show a graph of phone and watch | Both lines seen on the real phone, 2026-12-18. Open: filling in seconds measured out of range |
-| 4 | Daily noise dose (NIOSH) and the 3-minute alert | Dose built 2026-12-18, under the graph. It only covers time with Noise open until step 2 is done. Alert: not yet |
+| 4 | Daily noise dose (NIOSH) and the 3-minute alert | Dose built 2026-12-18, under the graph. Alert built 2026-12-24, not yet tried on the real phone |
 | 5 | Settings: custom limit, calibration offset | |
 | 6 | **Watch link** (from Phase 3): show and store the watch's levels, open the watch app from the phone | Receiving and storing works on the real phone and watch, 2026-12-18 (build 20), also with the phone locked: one level per second. Shown next to the phone's level; "Open on the watch" works |
 | 7 | **Calibration link** (basic): send an offset to the watch and get it confirmed | Round trip works on the real phone and watch, 2026-12-18 (build 20): +1, -1, reset, and asking for the current offset. "Match to phone" applied +17.4 dB, the median of stored pairs that differed by -7 to +30 dB: the link works, but such a match is not trustworthy |
@@ -45,6 +45,14 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 - Phone data only. The watch is not A-weighted, and one bumped second at 118 dB would use 7% of the day.
 - The user's limit sets "time above your limit" (with its average level), not the dose: a high limit must not hide exposure.
 - Time left = the unused part of the dose at the average level of the last minute. Rounded, and not shown below 80 dBA.
+
+## Step 4 design: alert (2026-12-24)
+- Same rules as on the watch ([04](04-watch-app-design.md) §5.8): average energy of the last 180 s, at least 150 of them measured, once per episode, ready again 3 dB below the limit. After 3 minutes without measuring it is also ready again.
+- `LoudAlert` decides, once per measured second in `NoiseMeter`, so it works on screen and in the background.
+- A notification in its own channel "Loud for 3 minutes" (high importance), so the user can change its sound without touching the silent one of background measuring.
+- On by default, like on the watch. The phone's switch is separate from the watch's: not synced.
+- The switch shows off while Android blocks the notification; switching it on asks for permission, or opens Android's settings when Android no longer asks.
+- Known limit, as on the watch: a single second of 103 dBA lifts the 3-minute average to 80, so a bump against the phone can set it off.
 
 ## Week view design (R36, 2026-12-24)
 - A fifth choice in the Graph tab. The labels became "1m" to "20m", so that all five fit on one line.

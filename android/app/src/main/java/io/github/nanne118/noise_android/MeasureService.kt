@@ -107,12 +107,6 @@ class MeasureService : Service() {
             // Low: no sound. Not lower, because then Android does not show it as a Live Update.
             NotificationChannel(CHANNEL, "Background measuring", NotificationManager.IMPORTANCE_LOW)
         )
-        val open = PendingIntent.getActivity(
-            this, 0,
-            Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
         val stop = PendingIntent.getService(
             this, 0, Intent(this, MeasureService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
         )
@@ -126,7 +120,7 @@ class MeasureService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
-            .setContentIntent(open)
+            .setContentIntent(openApp(this))
             .addAction(Notification.Action.Builder(icon, "Stop", stop).build())
             // Swiping it away also stops: never measure without anything to show for it.
             .setDeleteIntent(stop)

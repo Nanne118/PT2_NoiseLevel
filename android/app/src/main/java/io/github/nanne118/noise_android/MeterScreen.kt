@@ -85,6 +85,8 @@ private val ABOUT = listOf(
         "by several dB. The watch reads deep sounds higher than the phone.",
     "When it measures" to "While Noise is open, or in the background if you switch that on. In a pocket or bag " +
         "the phone reads lower than what you hear.",
+    "Alert" to "A notification when the average of the last 3 minutes reaches your limit. The next one comes only " +
+        "after it has been 3 dB below the limit. Works while Noise measures. One very loud bang can also set it off.",
     "Privacy" to "Audio is never stored or sent. Noise keeps one level per second on this phone. " +
         "After $KEEP_DAYS days only a daily summary is left: how long each level lasted.",
 )
@@ -171,19 +173,22 @@ fun MeterScreen(
         }
         OutlinedButton(onResetPeak) { Text("Reset peak") }
     }
-    Row(
-        Modifier.fillMaxWidth().toggleable(state.background, role = Role.Switch, onValueChange = onBackground),
-        Arrangement.SpaceBetween, Alignment.CenterVertically,
-    ) {
-        Text("Measure in background", style = MaterialTheme.typography.titleMedium)
-        Switch(state.background, onCheckedChange = null) // the whole row reacts to a tap
-    }
+    SwitchRow("Measure in background", state.background, onBackground)
+}
+
+@Composable
+private fun SwitchRow(text: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange),
+    Arrangement.SpaceBetween, Alignment.CenterVertically,
+) {
+    Text(text, style = MaterialTheme.typography.titleMedium)
+    Switch(on, onCheckedChange = null) // the whole row reacts to a tap
 }
 
 @Composable
 fun SettingsScreen(
-    limitDb: Int, watch: WatchView,
-    onLimit: (Int) -> Unit, onOpenWatch: () -> Unit,
+    limitDb: Int, alert: Boolean, watch: WatchView,
+    onLimit: (Int) -> Unit, onAlert: (Boolean) -> Unit, onOpenWatch: () -> Unit,
     onAdjustWatch: (Double) -> Unit, onMatchWatch: () -> Unit, onResetWatch: () -> Unit,
 ) = Page {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -193,6 +198,7 @@ fun SettingsScreen(
             FilterChip(limitDb == db, { onLimit(db) }, { Text("$db dBA") })
         }
     }
+    SwitchRow("Alert after 3 loud minutes", alert, onAlert)
     CalibrationCard(watch, onOpenWatch, onAdjustWatch, onMatchWatch, onResetWatch)
     var about by rememberSaveable { mutableStateOf(false) }
     Column(
