@@ -25,7 +25,7 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 - `WatchListenerService` is started by the Pebble app, also when Noise is closed on the phone. It acks only after the level is stored.
 - Live messages and the watch's log both go into the `samples` table; its key (source, second) drops the second copy.
 - `SecondAverager` gives the phone the same wall-clock seconds as the watch, so both lines share one time axis.
-- The graph has its own tab with ranges of 1, 5, 10 and 20 minutes (owner's choice, 2026-12-18; first 1 hour and 24 hours). 10 and 20 minutes average the energy per bucket of 2 and 5 s. Lines break where data is missing.
+- The graph has its own tab. Its ranges of 1, 5, 10 and 20 minutes were replaced on 2026-12-24, see "Graph: zoom and drag". Longer windows average the energy per bucket. Lines break where data is missing.
 - The graph is a plain Compose Canvas instead of Vico (06): two lines with gaps need little code.
 - The watch level is marked "dB", not "dBA": the watch cuts low tones but does not A-weight.
 - The database is excluded from cloud backup, so levels do not leave the phone by themselves.
@@ -55,11 +55,19 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 - Known limit, as on the watch: a single second of 103 dBA lifts the 3-minute average to 80, so a bump against the phone can set it off.
 
 ## Week view design (R36, 2026-12-24)
-- A fifth choice in the Graph tab. The labels became "1m" to "20m", so that all five fit on one line.
-- Per day: a bar from the lowest to the highest second, the average, and the part of the safe amount used. Tapping a day shows its details instead of the card with today's safe amount.
+- The third button in the Graph tab.
+- Per day: a bar from the lowest to the highest second, the average, and the part of the safe amount used. Tapping a day shows its details instead of the card with today's safe amount; tapping those opens the day in the graph.
 - Phone only, like the dose. The time measured is shown, and days with less than an hour are dimmed: a day that was barely measured must not look like a quiet one.
 - The average is over the measured seconds. One bump sets the top of the bar, but hardly changes the average.
 - Read from `samples` once a minute. Older weeks would come from `day_levels`; not built.
+
+## Graph: zoom and drag (2026-12-24)
+- Owner's choice, over a day strip, zooming in fixed steps, and a menu: one timeline, where *Now* (5 minutes) and *Day* (24 hours) only jump to a zoom. In between no button is lit, and the text next to them says what is shown.
+- *Day* is the last 24 hours, not since midnight, so that it is never nearly empty in the morning. A day opened from *Week* does run from midnight to midnight.
+- `GraphWindow` holds the length (1 minute to 24 hours) and the end, or none while it follows the present. Zooming keeps the moment under the fingers in place; at the right edge it keeps following.
+- At most 300 points: 1 per second up to 5 minutes, 1 per 5 minutes for a day. SQLite counts seconds per bucket and level, so a day is not read into memory row by row. From 30 s per point the levels are first rounded to whole dB.
+- Half a window extra is read on both sides, so dragging shows data at once. New data is read 0.1 s after the fingers stop.
+- One finger now drags, so reading a moment is a tap instead of a drag. Without a tap, windows over 20 minutes and in the past show the average of the visible part.
 
 ## Step 7 design (2026-12-18)
 - Goal for now: prove that data goes both ways. The calibration method itself stays simple.

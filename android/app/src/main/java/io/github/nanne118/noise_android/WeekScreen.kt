@@ -2,6 +2,7 @@ package io.github.nanne118.noise_android
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.nanne118.noise_android.data.ChartRange
 import io.github.nanne118.noise_android.data.DaySummary
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -44,7 +44,6 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val ShortDay = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
 private val LongDay = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
 
 // With less than this, a day says little about how loud it was.
@@ -52,7 +51,7 @@ private const val LITTLE_MEASURED = 3600
 
 /** The last 7 days, with the details of one of them: today, or the day that was tapped. */
 @Composable
-fun WeekScreen(days: List<DaySummary>, limitDb: Int, onRange: (ChartRange?) -> Unit) = BoxWithConstraints {
+fun WeekScreen(days: List<DaySummary>, limitDb: Int, onView: (GraphView) -> Unit, onDay: (LocalDate) -> Unit) = BoxWithConstraints {
     // Large text makes the details taller, which would squash the graph.
     val fits = maxHeight >= 560.dp * LocalDensity.current.fontScale
     var tapped by rememberSaveable { mutableStateOf<LocalDate?>(null) }
@@ -62,14 +61,14 @@ fun WeekScreen(days: List<DaySummary>, limitDb: Int, onRange: (ChartRange?) -> U
             if (fits) Modifier.weight(1f) else Modifier.height(340.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            RangeChips(null, onRange)
+            ViewChips(GraphView.WEEK, "Last 7 days", onView)
             WeekChart(days, selected?.day, limitDb, Modifier.weight(1f)) { tapped = it }
             Text(
                 "Bar: lowest to highest second. White: average. %: safe amount used. Dim: less than 1 hour measured.",
                 color = Ink, style = MaterialTheme.typography.bodySmall,
             )
         }
-        if (selected != null) DayCard(selected, isToday = selected == days.last(), limitDb)
+        if (selected != null) DayCard(selected, isToday = selected == days.last(), limitDb) { onDay(selected.day) }
     }
 }
 
@@ -150,12 +149,19 @@ private fun WeekChart(
     }
 }
 
+/** Tapping it opens the day in the graph. */
 @Composable
-private fun DayCard(day: DaySummary, isToday: Boolean, limitDb: Int) = Column(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(20.dp),
+private fun DayCard(day: DaySummary, isToday: Boolean, limitDb: Int, onOpen: () -> Unit) = Column(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).clickable(onClick = onOpen).padding(20.dp),
     verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
-    Text(if (isToday) "Today" else LongDay.format(day.day), style = MaterialTheme.typography.titleMedium)
+    Row {
+        Text(
+            if (isToday) "Today" else LongDay.format(day.day),
+            Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+        )
+        Text("Graph ›", color = Ok, style = MaterialTheme.typography.titleMedium)
+    }
     val measured = day.averageDb != null && day.lowestDb != null && day.highestDb != null
     fun ifMeasured(text: () -> String) = if (measured) text() else "--"
     // Always the same rows, so that the graph does not change size with the day.
