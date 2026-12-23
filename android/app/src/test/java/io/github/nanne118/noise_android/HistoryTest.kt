@@ -1,12 +1,14 @@
 package io.github.nanne118.noise_android
 
 import io.github.nanne118.noise_android.data.Comparison
+import io.github.nanne118.noise_android.data.DayLevels
 import io.github.nanne118.noise_android.data.LevelSeconds
 import io.github.nanne118.noise_android.data.PHONE
 import io.github.nanne118.noise_android.data.Point
 import io.github.nanne118.noise_android.data.Sample
 import io.github.nanne118.noise_android.data.WATCH
 import io.github.nanne118.noise_android.data.compare
+import io.github.nanne118.noise_android.data.daySummary
 import io.github.nanne118.noise_android.data.exposure
 import io.github.nanne118.noise_android.data.levelAt
 import io.github.nanne118.noise_android.data.safeSeconds
@@ -18,6 +20,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 // PebbleKit classes need Java 21 to load, so tests here (JDK 17) stay away from its message types.
 class HistoryTest {
@@ -122,6 +125,25 @@ class HistoryTest {
         assertEquals("1 h", duration(3600.0))
         assertEquals("1 h 45 min", duration(6400.0))
         assertEquals("more than 8 hours", duration(90_000.0))
+        assertEquals("13 h 20 min", length(48_000.0))
+    }
+
+    @Test
+    fun daySummaryCoversTheWholeDay() {
+        val day = LocalDate.of(2026, 12, 24)
+        val levels = listOf(LevelSeconds(400, 3600), LevelSeconds(850, 7200), LevelSeconds(880, 3600))
+        val result = daySummary(DayLevels(day, levels), limitDb = 85)
+        assertEquals(14_400L, result.seconds)
+        assertEquals(40.0, result.lowestDb!!, 0.0)
+        assertEquals(88.0, result.highestDb!!, 0.0)
+        assertEquals(85.0, result.averageDb!!, 0.01) // the quiet hour counts in the average
+        assertEquals(10_800L, result.secondsAboveLimit)
+        assertEquals(0.5, result.dose, 0.0001)
+
+        val empty = daySummary(DayLevels(day, emptyList()), 85)
+        assertEquals(0L, empty.seconds)
+        assertNull(empty.averageDb)
+        assertEquals(0.0, empty.dose, 0.0)
     }
 
     @Test

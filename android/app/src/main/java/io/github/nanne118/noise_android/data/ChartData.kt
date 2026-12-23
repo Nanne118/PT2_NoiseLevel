@@ -6,10 +6,10 @@ import kotlin.math.pow
 
 /** [seconds] shown; one point per [bucket] seconds, so that the longer lines stay readable. */
 enum class ChartRange(val label: String, val seconds: Long, val bucket: Long, val refreshMs: Long) {
-    MINUTE("1 min", 60, 1, 1_000),
-    MINUTES_5("5 min", 300, 1, 1_000),
-    MINUTES_10("10 min", 600, 2, 2_000),
-    MINUTES_20("20 min", 1_200, 5, 5_000),
+    MINUTE("1m", 60, 1, 1_000),
+    MINUTES_5("5m", 300, 1, 1_000),
+    MINUTES_10("10m", 600, 2, 2_000),
+    MINUTES_20("20m", 1_200, 5, 5_000),
 }
 
 data class Point(val time: Long, val db: Double)

@@ -11,7 +11,9 @@ import io.github.nanne118.noise_android.data.Exposure
 import io.github.nanne118.noise_android.data.PHONE
 import io.github.nanne118.noise_android.data.WATCH
 import io.github.nanne118.noise_android.data.compare
+import io.github.nanne118.noise_android.data.daySummary
 import io.github.nanne118.noise_android.data.exposureToday
+import io.github.nanne118.noise_android.data.levelsOfWeek
 import io.github.nanne118.noise_android.data.splitAtGaps
 import io.github.nanne118.noise_android.data.toBuckets
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +78,12 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
         samples.exposureToday(limit)
     }.flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), Exposure())
+
+    // Once a minute: this counts up to 600,000 rows, and a week does not change by the second.
+    private val weekLevels = flow { while (true) { emit(samples.levelsOfWeek()); delay(60_000) } }
+    val week = combine(weekLevels, settings.limitDb) { days, limit -> days.map { daySummary(it, limit) } }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
 
     init {
         // This app may have started after Noise on the watch, and missed what it said then.

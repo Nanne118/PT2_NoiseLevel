@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val watch by viewModel.watch.collectAsStateWithLifecycle()
             var tab by rememberSaveable { mutableStateOf(Tab.METER) }
+            var week by rememberSaveable { mutableStateOf(false) }
             NoiseTheme {
                 if (allowed) {
                     BackHandler(tab != Tab.METER) { tab = Tab.METER }
@@ -74,11 +75,20 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                             )
-                            Tab.GRAPH -> {
+                            Tab.GRAPH -> if (week) {
+                                val days by viewModel.week.collectAsStateWithLifecycle()
+                                WeekScreen(days, state.limitDb) { range ->
+                                    range?.let(viewModel::setRange)
+                                    week = range == null
+                                }
+                            } else {
                                 // Collected only here, so the database is not read for a hidden graph.
                                 val chart by viewModel.chart.collectAsStateWithLifecycle()
                                 val exposure by viewModel.exposure.collectAsStateWithLifecycle()
-                                GraphScreen(chart, exposure, state.limitDb, viewModel::setRange)
+                                GraphScreen(chart, exposure, state.limitDb) { range ->
+                                    range?.let(viewModel::setRange)
+                                    week = range == null
+                                }
                             }
                             Tab.SETTINGS -> SettingsScreen(
                                 state.limitDb, watch,

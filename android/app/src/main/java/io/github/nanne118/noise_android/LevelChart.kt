@@ -7,6 +7,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -50,10 +52,10 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 // Blue and orange stay apart for colour-blind eyes, and neither is used for OK or Loud.
-private val PhoneLine = Color(0xFF338CED)
+internal val PhoneLine = Color(0xFF338CED)
 internal val WatchLine = Color(0xFFE76624)
-private val Grid = Color(0xFF2A2D30)
-private val Ink = Color(0xFFB0B4B8)
+internal val Grid = Color(0xFF2A2D30)
+internal val Ink = Color(0xFFB0B4B8)
 
 private val Clock = DateTimeFormatter.ofPattern("HH:mm:ss")
 
@@ -70,7 +72,7 @@ fun chartBounds(levels: List<Double>, limitDb: Int): ClosedFloatingPointRange<Do
  * The graph takes the height that [modifier] leaves after the rest.
  */
 @Composable
-fun LevelChart(chart: ChartData, limitDb: Int, modifier: Modifier, onRange: (ChartRange) -> Unit) = Column(
+fun LevelChart(chart: ChartData, limitDb: Int, modifier: Modifier, onRange: (ChartRange?) -> Unit) = Column(
     modifier,
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
@@ -81,11 +83,7 @@ fun LevelChart(chart: ChartData, limitDb: Int, modifier: Modifier, onRange: (Cha
     var touched by remember { mutableStateOf<Long?>(null) }
     val moment = touched?.takeIf { it >= chart.from }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (option in ChartRange.entries) {
-            FilterChip(option == range, { touched = null; onRange(option) }, { Text(option.label) })
-        }
-    }
+    RangeChips(range) { touched = null; onRange(it) }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         // Without a touch, the newest level.
         fun value(points: List<Point>): String =
@@ -99,7 +97,7 @@ fun LevelChart(chart: ChartData, limitDb: Int, modifier: Modifier, onRange: (Cha
     val background = MaterialTheme.colorScheme.background
     val labelStyle = TextStyle(color = Ink, fontSize = 12.sp)
     val current by rememberUpdatedState(chart)
-    val description = "Graph of the last ${range.label}: " + listOf("phone" to phone, "watch" to watch)
+    val description = "Graph of the last ${range.seconds / 60} minutes: " + listOf("phone" to phone, "watch" to watch)
         .joinToString { (name, points) ->
             if (points.isEmpty()) "$name no data"
             else "$name ${points.minOf { it.db }.roundToInt()} to ${points.maxOf { it.db }.roundToInt()} decibels"
@@ -174,7 +172,17 @@ fun LevelChart(chart: ChartData, limitDb: Int, modifier: Modifier, onRange: (Cha
     )
 }
 
-private const val AXIS_WIDTH = 32
+internal const val AXIS_WIDTH = 32
+
+/** The ranges of the graph, and the week, which is null. Wraps on a narrow screen or with large text. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun RangeChips(selected: ChartRange?, onSelect: (ChartRange?) -> Unit) =
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (option in ChartRange.entries + null) {
+            FilterChip(option == selected, { onSelect(option) }, { Text(option?.label ?: "Week") })
+        }
+    }
 
 private fun clock(seconds: Long): String = Clock.format(Instant.ofEpochSecond(seconds).atZone(ZoneId.systemDefault()))
 
