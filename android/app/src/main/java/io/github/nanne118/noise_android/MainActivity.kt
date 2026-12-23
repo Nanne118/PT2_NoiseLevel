@@ -71,6 +71,10 @@ class MainActivity : ComponentActivity() {
             val alert by viewModel.alert.collectAsStateWithLifecycle()
             var tab by rememberSaveable { mutableStateOf(Tab.METER) }
             var week by rememberSaveable { mutableStateOf(false) }
+            val onView = { view: GraphView ->
+                view.window?.let(viewModel::setWindow)
+                week = view == GraphView.WEEK
+            }
             NoiseTheme {
                 if (allowed) {
                     BackHandler(tab != Tab.METER) { tab = Tab.METER }
@@ -91,18 +95,18 @@ class MainActivity : ComponentActivity() {
                             )
                             Tab.GRAPH -> if (week) {
                                 val days by viewModel.week.collectAsStateWithLifecycle()
-                                WeekScreen(days, state.limitDb) { range ->
-                                    range?.let(viewModel::setRange)
-                                    week = range == null
+                                WeekScreen(days, state.limitDb, onView) { day ->
+                                    viewModel.showDay(day)
+                                    week = false
                                 }
                             } else {
                                 // Collected only here, so the database is not read for a hidden graph.
                                 val chart by viewModel.chart.collectAsStateWithLifecycle()
                                 val exposure by viewModel.exposure.collectAsStateWithLifecycle()
-                                GraphScreen(chart, exposure, state.limitDb) { range ->
-                                    range?.let(viewModel::setRange)
-                                    week = range == null
-                                }
+                                val window by viewModel.window.collectAsStateWithLifecycle()
+                                GraphScreen(
+                                    chart, window, exposure, state.limitDb, onView, viewModel::zoom, viewModel::pan,
+                                )
                             }
                             Tab.SETTINGS -> SettingsScreen(
                                 state.limitDb, alert && mayAlert, watch,
