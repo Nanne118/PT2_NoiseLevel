@@ -64,9 +64,10 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 ## Graph: zoom and drag (2026-12-24)
 - Owner's choice, over a day strip, zooming in fixed steps, and a menu: one timeline, where *Now* (5 minutes) and *Day* (24 hours) only jump to a zoom. In between no button is lit, and the text next to them says what is shown.
 - *Day* is the last 24 hours, not since midnight, so that it is never nearly empty in the morning. A day opened from *Week* does run from midnight to midnight.
-- `GraphWindow` holds the length (1 minute to 24 hours) and the end, or none while it follows the present. Zooming keeps the moment under the fingers in place; at the right edge it keeps following.
+- Any length turned out to be too much choice (owner, 2026-12-24). A pinch now comes to rest on 1, 5, 15 or 30 minutes, 1, 2, 4 or 8 hours, or the day. The graph follows the fingers and glides to the nearest step when they let go; the label shows that step already, with a light tick when it changes. Double-tap goes one step in.
+- `GraphWindow` holds the length (1 minute to 24 hours) and the end, or none while it follows the present. Zooming keeps the moment under the fingers in place; at the right edge, or in the last 30 minutes, it keeps following. A pinch that ends within 5% of the present follows it again.
 - At most 300 points: 1 per second up to 5 minutes, 1 per 5 minutes for a day. SQLite counts seconds per bucket and level, so a day is not read into memory row by row. From 30 s per point the levels are first rounded to whole dB.
-- Half a window extra is read on both sides, so dragging shows data at once. New data is read 0.1 s after the fingers stop.
+- Half a window extra is read on both sides, so dragging shows data at once. While the fingers move, it keeps reading for the newest window. The dB axis glides too.
 - One finger now drags, so reading a moment is a tap instead of a drag. Without a tap, windows over 20 minutes and in the past show the average of the visible part.
 
 ## Step 7 design (2026-12-18)

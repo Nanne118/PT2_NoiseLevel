@@ -120,13 +120,13 @@ fun Tabs(selected: Tab, onSelect: (Tab) -> Unit, content: @Composable () -> Unit
 @Composable
 fun GraphScreen(
     chart: ChartData, window: GraphWindow, exposure: Exposure, limitDb: Int,
-    onView: (GraphView) -> Unit, onZoom: (Double, Double) -> Unit, onPan: (Double) -> Unit,
+    onView: (GraphView) -> Unit, control: WindowControl,
 ) = BoxWithConstraints {
     // The graph fills what is left, so nothing scrolls. Only a low window, as in landscape, has to.
     val fits = maxHeight >= 480.dp
     Page(scroll = !fits) {
         LevelChart(
-            chart, window, limitDb, if (fits) Modifier.weight(1f) else Modifier.height(340.dp), onView, onZoom, onPan,
+            chart, window, limitDb, if (fits) Modifier.weight(1f) else Modifier.height(340.dp), onView, control,
         )
         ExposureCard(exposure, limitDb)
     }
