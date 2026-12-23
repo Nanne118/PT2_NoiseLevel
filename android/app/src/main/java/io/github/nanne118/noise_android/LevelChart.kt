@@ -1,5 +1,10 @@
 package io.github.nanne118.noise_android
 
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -22,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +44,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -53,6 +60,9 @@ import io.github.nanne118.noise_android.data.average
 import io.github.nanne118.noise_android.data.levelAt
 import io.github.nanne118.noise_android.data.tickStep
 import io.github.nanne118.noise_android.data.ticks
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -85,6 +95,62 @@ fun chartBounds(levels: List<Double>, limitDb: Int): ClosedFloatingPointRange<Do
     return floor(low / 10) * 10..ceil(high / 10) * 10
 }
 
+/** Changes what the graph shows. "part" is a place in its width, from 0 (left) to 1. */
+interface WindowControl {
+    /** The newest one: the screen can be a frame behind. */
+    val window: GraphWindow
+    fun zoom(factor: Double, part: Double)
+    fun pan(part: Double)
+    fun glide(start: GraphWindow, seconds: Double, part: Double, done: Double)
+}
+
+/**
+ * Zooms freely while the fingers move, and then glides to one of the steps. A light tick tells when
+ * the step where it would end changes.
+ */
+private class Zoomer(private val scope: CoroutineScope, private val control: WindowControl, private val tick: () -> Unit) {
+    /** The step where it ends, or null when it is at rest. */
+    var target by mutableStateOf<Double?>(null)
+        private set
+    private var part = 1.0
+    private var glide: Job? = null
+
+    /** A finger on the screen stops the gliding, as in a list. */
+    fun hold() { glide?.cancel() }
+
+    fun pinch(factor: Double, at: Double) {
+        part = at
+        control.zoom(factor, at)
+        val nearest = control.window.nearestStep
+        if (target != null && target != nearest) tick()
+        target = nearest
+    }
+
+    /** Also after a tap or drag that stopped the gliding half-way. */
+    fun release() {
+        if (glide?.isActive != true) target?.let { glideTo(it, part) }
+    }
+
+    fun glideTo(seconds: Double, at: Double) {
+        glide?.cancel()
+        part = at
+        target = seconds
+        glide = scope.launch {
+            val start = control.window
+            animate(0f, 1f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { done, _ ->
+                control.glide(start, seconds, at, done.toDouble().coerceAtMost(0.999))
+            }
+            control.glide(start, seconds, at, 1.0)
+            target = null
+        }
+    }
+
+    fun reset() {
+        glide?.cancel()
+        target = null
+    }
+}
+
 /**
  * Phone and watch on one time axis. Drawn on a Canvas, like the level bar: two lines with gaps are
  * little code, and a chart library would be one more thing to keep up to date.
@@ -93,7 +159,7 @@ fun chartBounds(levels: List<Double>, limitDb: Int): ClosedFloatingPointRange<Do
 @Composable
 fun LevelChart(
     chart: ChartData, window: GraphWindow, limitDb: Int, modifier: Modifier,
-    onView: (GraphView) -> Unit, onZoom: (factor: Double, part: Double) -> Unit, onPan: (part: Double) -> Unit,
+    onView: (GraphView) -> Unit, control: WindowControl,
 ) = Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
     val from = window.startAt(chart.now)
     val to = window.endAt(chart.now)
@@ -104,7 +170,19 @@ fun LevelChart(
     var touched by remember { mutableStateOf<Double?>(null) }
     val moment = touched?.takeIf { it in from..to }
 
-    ViewChips(GraphView.entries.find { it.window == window }, span(window, from, to)) { touched = null; onView(it) }
+    val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    val zoomer = remember(control) {
+        Zoomer(scope, control) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+    }
+    val span = span(window, zoomer.target ?: window.seconds, from, to)
+    ViewChips(GraphView.entries.find { it.window == window }, span) { chosen ->
+        touched = null
+        val next = chosen.window
+        // Both at the present: glide. From the past it would only rush by.
+        if (next != null && window.end == null) zoomer.glideTo(next.seconds, 1.0)
+        else { zoomer.reset(); onView(chosen) }
+    }
     // Without a tap: the newest level when looking at the last minutes, otherwise the average.
     val latest = window.end == null && window.seconds <= 1_200
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -126,14 +204,16 @@ fun LevelChart(
         )
     }
 
-    val measurer = rememberTextMeasurer()
+    val measurer = rememberTextMeasurer(cacheSize = 32) // all labels, so that moving does not measure them again
     val background = MaterialTheme.colorScheme.background
     val labelStyle = TextStyle(color = Ink, fontSize = 12.sp)
     val start by rememberUpdatedState(from)
     val seconds by rememberUpdatedState(window.seconds)
-    val zoom by rememberUpdatedState(onZoom)
-    val pan by rememberUpdatedState(onPan)
-    val description = "Graph, ${span(window, from, to).replace("\n", ", ")}: " + listOf("phone" to phone, "watch" to watch)
+    val target = chartBounds((phone + watch).map { it.db }, limitDb)
+    // Gliding, because zooming and dragging bring other levels into view.
+    val low by animateFloatAsState(target.start.toFloat(), label = "low")
+    val high by animateFloatAsState(target.endInclusive.toFloat(), label = "high")
+    val description = "Graph, ${span.replace("\n", ", ")}: " + listOf("phone" to phone, "watch" to watch)
         .joinToString { (name, points) ->
             if (points.isEmpty()) "$name no data"
             else "$name ${points.minOf { it.db }.roundToInt()} to ${points.maxOf { it.db }.roundToInt()} decibels"
@@ -141,18 +221,20 @@ fun LevelChart(
     Canvas(
         Modifier.fillMaxWidth().weight(1f)
             .semantics { contentDescription = description }
-            .pointerInput(Unit) {
+            .pointerInput(zoomer) {
                 val left = AXIS_WIDTH.dp.toPx()
-                detectZoomAndDrag { x, dx, factor ->
+                detectZoomAndDrag(zoomer::hold, zoomer::release) { x, dx, factor ->
                     val width = size.width - left
-                    if (factor != 1f) zoom(factor.toDouble(), ((x - left) / width).coerceIn(0f, 1f).toDouble())
-                    if (dx != 0f) pan((dx / width).toDouble())
+                    if (factor != 1f) zoomer.pinch(factor.toDouble(), ((x - left) / width).coerceIn(0f, 1f).toDouble())
+                    // Fingers that pinch also shift a little, which must not take it away from the present.
+                    val shift = factor != 1f && control.window.live
+                    if (dx != 0f && !shift) control.pan((dx / width).toDouble())
                 }
             }
-            .pointerInput(Unit) {
+            .pointerInput(zoomer) {
                 val left = AXIS_WIDTH.dp.toPx()
                 fun part(x: Float) = ((x - left) / (size.width - left)).coerceIn(0f, 1f).toDouble()
-                detectTapGestures(onDoubleTap = { zoom(3.0, part(it.x)) }) { offset ->
+                detectTapGestures(onDoubleTap = { zoomer.glideTo(control.window.nextStep, part(it.x)) }) { offset ->
                     val tapped = start + part(offset.x) * seconds
                     // A tap on the line takes it away again.
                     touched = tapped.takeUnless { old -> touched?.let { abs(it - old) < seconds * 0.05 } == true }
@@ -163,11 +245,11 @@ fun LevelChart(
         val top = 8.dp.toPx() // room for the upper half of the top label
         val bottom = size.height - 20.dp.toPx()
         val zone = ZoneId.systemDefault()
-        val bounds = chartBounds((phone + watch).map { it.db }, limitDb)
         fun x(time: Long) = left + ((time - from) / window.seconds).toFloat() * (size.width - left)
-        fun y(db: Double) = ((bounds.endInclusive - db) / (bounds.endInclusive - bounds.start)).toFloat() * (bottom - top) + top
+        fun y(db: Double) = ((high - db) / (high - low)).toFloat() * (bottom - top) + top
 
-        for (db in bounds.start.toInt()..bounds.endInclusive.toInt() step 20) {
+        for (db in target.start.toInt()..target.endInclusive.toInt() step 20) {
+            if (db < low - 1 || db > high + 1) continue // still gliding into view
             drawLine(Grid, Offset(left, y(db.toDouble())), Offset(size.width, y(db.toDouble())), 1.dp.toPx())
             val label = measurer.measure("$db", labelStyle)
             drawText(label, topLeft = Offset(0f, y(db.toDouble()) - label.size.height / 2))
@@ -226,9 +308,9 @@ fun LevelChart(
 
 internal const val AXIS_WIDTH = 32
 
-/** How much time is shown, and which. */
-private fun span(window: GraphWindow, from: Double, to: Double): String {
-    val length = length(window.seconds)
+/** How much time is shown, and which. While zooming, [seconds] is the step where it will end. */
+private fun span(window: GraphWindow, seconds: Double, from: Double, to: Double): String {
+    val length = length(seconds)
     if (window.end == null) return "Last $length"
     val format = if (window.seconds < 600) Clock else ShortClock
     val (first, last) = listOf(from, to).map { clock(it.toLong(), ShortDay) }
@@ -254,9 +336,12 @@ internal fun ViewChips(selected: GraphView?, span: String, onSelect: (GraphView)
  * Two fingers zoom, one or two drag sideways. Up and down with one finger is left alone, because
  * that scrolls the page on a low screen.
  */
-private suspend fun PointerInputScope.detectZoomAndDrag(onChange: (x: Float, dx: Float, factor: Float) -> Unit) =
+private suspend fun PointerInputScope.detectZoomAndDrag(
+    onDown: () -> Unit, onUp: () -> Unit, onChange: (x: Float, dx: Float, factor: Float) -> Unit,
+) =
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
+        onDown()
         var started = false
         var moved = Offset.Zero
         do {
@@ -274,6 +359,7 @@ private suspend fun PointerInputScope.detectZoomAndDrag(onChange: (x: Float, dx:
                 event.changes.forEach { if (it.positionChanged()) it.consume() }
             }
         } while (event.changes.any { it.pressed })
+        onUp()
     }
 
 private fun clock(seconds: Long, format: DateTimeFormatter): String =

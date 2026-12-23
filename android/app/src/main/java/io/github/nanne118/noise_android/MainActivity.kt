@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
                                 val exposure by viewModel.exposure.collectAsStateWithLifecycle()
                                 val window by viewModel.window.collectAsStateWithLifecycle()
                                 GraphScreen(
-                                    chart, window, exposure, state.limitDb, onView, viewModel::zoom, viewModel::pan,
+                                    chart, window, exposure, state.limitDb, onView, viewModel.windowControl,
                                 )
                             }
                             Tab.SETTINGS -> SettingsScreen(

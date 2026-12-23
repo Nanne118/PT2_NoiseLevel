@@ -5,6 +5,7 @@ import io.github.nanne118.noise_android.data.Comparison
 import io.github.nanne118.noise_android.data.DayLevels
 import io.github.nanne118.noise_android.data.GraphWindow
 import io.github.nanne118.noise_android.data.LevelSeconds
+import io.github.nanne118.noise_android.data.MAX_WINDOW
 import io.github.nanne118.noise_android.data.PHONE
 import io.github.nanne118.noise_android.data.Point
 import io.github.nanne118.noise_android.data.Sample
@@ -64,9 +65,33 @@ class HistoryTest {
         fun GraphWindow.moment(part: Double) = startAt(now) + part * seconds
         assertEquals(GraphWindow.DAY.moment(0.25), zoomed.moment(0.25), 0.001)
         // At the right edge it keeps following the present, and zooming out ends there too.
-        assertNull(GraphWindow.NOW.zoom(2.0, 0.9, now).end)
+        assertNull(GraphWindow.DAY.zoom(2.0, 0.9, now).end)
+        assertNull(GraphWindow.NOW.zoom(2.0, 0.3, now).end) // the last minutes: anywhere
         assertEquals(GraphWindow.DAY, zoomed.zoom(0.01, 0.2, now))
         assertEquals(60.0, GraphWindow.NOW.zoom(100.0, 0.5, now).seconds, 0.0)
+    }
+
+    @Test
+    fun zoomRestsOnTheNearestStep() {
+        fun nearest(minutes: Int) = GraphWindow(minutes * 60.0).nearestStep / 60
+        assertEquals(listOf(1.0, 5.0, 15.0, 60.0, 240.0, 480.0, 1440.0), listOf(2, 3, 20, 80, 180, 600, 900).map(::nearest))
+        assertEquals(28_800.0, GraphWindow.DAY.nextStep, 0.0)
+        assertEquals(60.0, GraphWindow.NOW.nextStep, 0.0)
+        assertEquals(60.0, GraphWindow(60.0).nextStep, 0.0)
+        // Ends exactly on the step, so that it is the same as pressing Now.
+        assertEquals(GraphWindow.NOW, GraphWindow(412.7).zoomTo(300.0, 1.0, 1_000_000.0))
+    }
+
+    @Test
+    fun glideEndsOnTheStepAndFollowsThePresentWhenClose() {
+        val now = 1_000_000.0
+        val close = GraphWindow(1_500.0, now - 20)
+        assertEquals(close, close.glide(1_800.0, 0.5, 0.0, now))
+        assertEquals(GraphWindow(1_800.0), close.glide(1_800.0, 0.5, 1.0, now))
+        val past = GraphWindow(1_500.0, now - 9_000).glide(1_800.0, 0.5, 1.0, now)
+        assertEquals(1_800.0, past.seconds, 0.0)
+        assertEquals(now - 8_850, past.end!!, 0.001) // around the middle
+        assertEquals(GraphWindow.DAY, GraphWindow.NOW.glide(MAX_WINDOW, 1.0, 1.0, now))
     }
 
     @Test

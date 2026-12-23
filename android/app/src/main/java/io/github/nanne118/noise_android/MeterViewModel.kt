@@ -18,7 +18,6 @@ import io.github.nanne118.noise_android.data.levelsOfWeek
 import io.github.nanne118.noise_android.data.splitAtGaps
 import io.github.nanne118.noise_android.data.toPoints
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,7 +27,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -75,12 +73,14 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
 
     // Read again at a fixed pace, not on every insert: the time axis moves on without new data too.
     // WhileSubscribed stops this when the app is not on screen.
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val chart = window.transformLatest { window ->
-        delay(100) // while fingers move, the window changes on every frame
+    // While fingers move, the window changes on every frame. Each read is finished and then the newest
+    // window is next, so that the graph keeps filling in during the movement.
+    val chart = flow {
         while (true) {
-            emit(loadChart(window))
-            delay((window.bucket * 1_000).coerceAtMost(30_000))
+            val shown = window.value
+            emit(loadChart(shown))
+            delay(50)
+            withTimeoutOrNull((shown.bucket * 1_000).coerceAtMost(30_000)) { window.first { it != shown } }
         }
     }.flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ChartData(now().toDouble()))
@@ -113,9 +113,14 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setWindow(value: GraphWindow) { _window.value = value }
 
-    fun zoom(factor: Double, part: Double) = _window.update { it.zoom(factor, part, exactNow()) }
-
-    fun pan(part: Double) = _window.update { it.pan(part, exactNow()) }
+    val windowControl = object : WindowControl {
+        override val window get() = _window.value
+        override fun zoom(factor: Double, part: Double) = _window.update { it.zoom(factor, part, exactNow()) }
+        override fun pan(part: Double) = _window.update { it.pan(part, exactNow()) }
+        override fun glide(start: GraphWindow, seconds: Double, part: Double, done: Double) {
+            _window.value = start.glide(seconds, part, done, exactNow())
+        }
+    }
 
     /** From midnight to midnight, or until now. At least an hour, so that just after midnight there is something to see. */
     fun showDay(day: LocalDate) {
