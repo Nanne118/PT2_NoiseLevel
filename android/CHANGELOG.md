@@ -4,6 +4,8 @@ User-visible changes of the phone app. The watch app has its own [CHANGELOG.md](
 
 ## Unreleased
 
+- New *Week* choice in the Graph tab: for each of the last 7 days the lowest, highest and average level, how long you were at or above your limit, how much of the safe amount you used, and how long the phone measured. Tap a day for its details.
+
 ## 0.2.0 build 36 (2026-12-19)
 
 - First version: shows the sound level around you in dBA, with a level bar, peak, and an OK / Loud card against a limit of 80 or 85 dBA.

@@ -88,9 +88,9 @@ interface SampleDao {
     // Counted per level, so that a whole day does not have to be read into memory.
     @Query(
         "SELECT db_x10, COUNT(*) AS seconds FROM samples " +
-            "WHERE source = :source AND timestamp >= :from AND db_x10 >= :minDbX10 GROUP BY db_x10"
+            "WHERE source = :source AND timestamp >= :from AND timestamp < :before AND db_x10 >= :minDbX10 GROUP BY db_x10"
     )
-    suspend fun secondsPerLevel(source: String, from: Long, minDbX10: Int): List<LevelSeconds>
+    suspend fun secondsPerLevel(source: String, from: Long, before: Long, minDbX10: Int): List<LevelSeconds>
 }
 
 /** Adds the daily summaries; the levels themselves stay as they are. */

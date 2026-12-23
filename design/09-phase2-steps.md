@@ -46,6 +46,13 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 - The user's limit sets "time above your limit" (with its average level), not the dose: a high limit must not hide exposure.
 - Time left = the unused part of the dose at the average level of the last minute. Rounded, and not shown below 80 dBA.
 
+## Week view design (R36, 2026-12-24)
+- A fifth choice in the Graph tab. The labels became "1m" to "20m", so that all five fit on one line.
+- Per day: a bar from the lowest to the highest second, the average, and the part of the safe amount used. Tapping a day shows its details instead of the card with today's safe amount.
+- Phone only, like the dose. The time measured is shown, and days with less than an hour are dimmed: a day that was barely measured must not look like a quiet one.
+- The average is over the measured seconds. One bump sets the top of the bar, but hardly changes the average.
+- Read from `samples` once a minute. Older weeks would come from `day_levels`; not built.
+
 ## Step 7 design (2026-12-18)
 - Goal for now: prove that data goes both ways. The calibration method itself stays simple.
 - The watch reports its offset when its app opens and after every calibration message. The phone shows only that report. An AppMessage "success" means delivered, not applied.

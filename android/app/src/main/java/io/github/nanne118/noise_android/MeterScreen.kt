@@ -116,7 +116,7 @@ fun Tabs(selected: Tab, onSelect: (Tab) -> Unit, content: @Composable () -> Unit
 }
 
 @Composable
-fun GraphScreen(chart: ChartData, exposure: Exposure, limitDb: Int, onRange: (ChartRange) -> Unit) = BoxWithConstraints {
+fun GraphScreen(chart: ChartData, exposure: Exposure, limitDb: Int, onRange: (ChartRange?) -> Unit) = BoxWithConstraints {
     // The graph fills what is left, so nothing scrolls. Only a low window, as in landscape, has to.
     val fits = maxHeight >= 480.dp
     Page(scroll = !fits) {
@@ -126,7 +126,7 @@ fun GraphScreen(chart: ChartData, exposure: Exposure, limitDb: Int, onRange: (Ch
 }
 
 @Composable
-private fun Page(scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) = Column(
+internal fun Page(scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) = Column(
     Modifier
         .fillMaxSize()
         .safeDrawingPadding()
