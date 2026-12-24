@@ -15,6 +15,36 @@ private const val RATE = 48_000
 private const val BLOCK = 960
 
 class LevelMeterTest {
+    /** Feeds steady seconds from [from]; returns the seconds at which the alert went off. */
+    private fun LoudAlert.feed(from: Long, seconds: Int, db: Double, limit: Int = 80, enabled: Boolean = true) =
+        (from until from + seconds).filter { add(it, db, limit, enabled) != null }
+
+    @Test
+    fun alertOncePerLoudEpisode() {
+        val alert = LoudAlert()
+        assertEquals(listOf(149L), alert.feed(0, 1000, 80.0)) // at 150 seconds measured, then quiet
+        assertEquals(emptyList<Long>(), alert.feed(1000, 400, 78.0)) // not yet 3 dB lower
+        assertEquals(emptyList<Long>(), alert.feed(1400, 180, 85.0))
+        assertEquals(emptyList<Long>(), alert.feed(1580, 400, 60.0))
+        assertEquals(1, alert.feed(1980, 400, 85.0).size) // a new episode
+        assertEquals(1, alert.feed(9000, 400, 85.0).size) // also after a long pause
+    }
+
+    @Test
+    fun alertNeedsEnoughMeasuredAndTheSwitch() {
+        // Every other second is missing: 90 of 180.
+        val gaps = LoudAlert()
+        assertTrue((0L until 1000 step 2).all { gaps.add(it, 95.0, 80, true) == null })
+        val alert = LoudAlert()
+        assertEquals(emptyList<Long>(), alert.feed(0, 400, 95.0, enabled = false))
+        assertEquals(listOf(400L), alert.feed(400, 100, 95.0)) // switched on while it is loud
+        // The clock goes back an hour: starts over instead of keeping seconds from the future.
+        assertEquals(1, alert.feed(-3600, 200, 95.0).size)
+        assertEquals(76.0, LoudAlert().run {
+            feed(0, 90, 40.0); (90L until 180).firstNotNullOf { add(it, 80.0, 76, true) }
+        }, 0.1) // energy, not decibels
+    }
+
     private var phase = 0
 
     private fun LevelMeter.feed(seconds: Double, dbfs: Double, freq: Double = 1000.0) {

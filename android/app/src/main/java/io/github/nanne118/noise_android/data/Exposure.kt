@@ -47,7 +47,7 @@ fun exposure(today: List<LevelSeconds>, limitDb: Int, recentDb: Double?): Exposu
  */
 suspend fun SampleDao.exposureToday(limitDb: Int): Exposure {
     val midnight = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toEpochSecond()
-    val today = secondsPerLevel(PHONE, midnight, minOf(limitDb, DOSE_MIN_DB) * 10)
+    val today = secondsPerLevel(PHONE, midnight, Long.MAX_VALUE, minOf(limitDb, DOSE_MIN_DB) * 10)
     val recent = since(PHONE, System.currentTimeMillis() / 1000 - 60).map { LevelSeconds(it.dbX10, 1) }
     return exposure(today, limitDb, recent.takeIf { it.size >= 20 }?.let(::energyAverage))
 }

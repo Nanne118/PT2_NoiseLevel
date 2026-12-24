@@ -1,25 +1,33 @@
 package io.github.nanne118.noise_android
 
+import io.github.nanne118.noise_android.data.BucketLevel
 import io.github.nanne118.noise_android.data.Comparison
+import io.github.nanne118.noise_android.data.DayLevels
+import io.github.nanne118.noise_android.data.GraphWindow
 import io.github.nanne118.noise_android.data.LevelSeconds
+import io.github.nanne118.noise_android.data.MAX_WINDOW
 import io.github.nanne118.noise_android.data.PHONE
 import io.github.nanne118.noise_android.data.Point
 import io.github.nanne118.noise_android.data.Sample
 import io.github.nanne118.noise_android.data.SecondLevels
 import io.github.nanne118.noise_android.data.WATCH
+import io.github.nanne118.noise_android.data.average
 import io.github.nanne118.noise_android.data.compare
+import io.github.nanne118.noise_android.data.daySummary
 import io.github.nanne118.noise_android.data.csvLine
 import io.github.nanne118.noise_android.data.exposure
 import io.github.nanne118.noise_android.data.levelAt
 import io.github.nanne118.noise_android.data.safeSeconds
 import io.github.nanne118.noise_android.data.splitAtGaps
-import io.github.nanne118.noise_android.data.toBuckets
+import io.github.nanne118.noise_android.data.ticks
+import io.github.nanne118.noise_android.data.toPoints
 import io.github.nanne118.noise_android.watch.WatchProtocol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 
@@ -36,8 +44,9 @@ class HistoryTest {
 
     @Test
     fun bucketsAverageEnergyNotDecibels() {
-        val points = toBuckets(listOf(Sample(PHONE, 100, 600), Sample(PHONE, 101, 800), Sample(PHONE, 110, 500)), 10)
-        assertEquals(listOf(100L, 110L), points.map { it.time })
+        val points = toPoints(listOf(BucketLevel(100, 600, 1), BucketLevel(100, 800, 1), BucketLevel(110, 500, 2)), 10)
+        assertEquals(listOf(105L, 115L), points.map { it.time }) // the middle of the bucket
+        assertEquals(74.09, average(points)!!, 0.1) // by seconds measured, not per point
         assertEquals(77.04, points[0].db, 0.01)
         assertEquals(50.0, points[1].db, 0.001)
     }
@@ -50,6 +59,62 @@ class HistoryTest {
         assertEquals(listOf(2, 1), lengths(1, 1, 2, 6))
         assertEquals(listOf(2, 1), lengths(10, 10, 20, 40))
         assertEquals(emptyList<Int>(), lengths(1))
+    }
+
+    @Test
+    fun zoomKeepsTheMomentUnderTheFingers() {
+        val now = 1_000_000.0
+        val zoomed = GraphWindow.DAY.zoom(6.0, 0.25, now)
+        assertEquals(14_400.0, zoomed.seconds, 0.001)
+        fun GraphWindow.moment(part: Double) = startAt(now) + part * seconds
+        assertEquals(GraphWindow.DAY.moment(0.25), zoomed.moment(0.25), 0.001)
+        // At the right edge it keeps following the present, and zooming out ends there too.
+        assertNull(GraphWindow.DAY.zoom(2.0, 0.9, now).end)
+        assertNull(GraphWindow.NOW.zoom(2.0, 0.3, now).end) // the last minutes: anywhere
+        assertEquals(GraphWindow.DAY, zoomed.zoom(0.01, 0.2, now))
+        assertEquals(60.0, GraphWindow.NOW.zoom(100.0, 0.5, now).seconds, 0.0)
+    }
+
+    @Test
+    fun zoomRestsOnTheNearestStep() {
+        fun nearest(minutes: Int) = GraphWindow(minutes * 60.0).nearestStep / 60
+        assertEquals(listOf(1.0, 5.0, 15.0, 60.0, 240.0, 480.0, 1440.0), listOf(2, 3, 20, 80, 180, 600, 900).map(::nearest))
+        assertEquals(28_800.0, GraphWindow.DAY.nextStep, 0.0)
+        assertEquals(60.0, GraphWindow.NOW.nextStep, 0.0)
+        assertEquals(60.0, GraphWindow(60.0).nextStep, 0.0)
+        // Ends exactly on the step, so that it is the same as pressing Now.
+        assertEquals(GraphWindow.NOW, GraphWindow(412.7).zoomTo(300.0, 1.0, 1_000_000.0))
+    }
+
+    @Test
+    fun glideEndsOnTheStepAndFollowsThePresentWhenClose() {
+        val now = 1_000_000.0
+        val close = GraphWindow(1_500.0, now - 20)
+        assertEquals(close, close.glide(1_800.0, 0.5, 0.0, now))
+        assertEquals(GraphWindow(1_800.0), close.glide(1_800.0, 0.5, 1.0, now))
+        val past = GraphWindow(1_500.0, now - 9_000).glide(1_800.0, 0.5, 1.0, now)
+        assertEquals(1_800.0, past.seconds, 0.0)
+        assertEquals(now - 8_850, past.end!!, 0.001) // around the middle
+        assertEquals(GraphWindow.DAY, GraphWindow.NOW.glide(MAX_WINDOW, 1.0, 1.0, now))
+    }
+
+    @Test
+    fun draggingStaysBetweenThePresentAndTheOldestLevel() {
+        val now = 1_000_000.0
+        val back = GraphWindow.NOW.pan(0.001, now) // less than a second
+        assertEquals(now - 0.3, back.end!!, 0.0001)
+        assertEquals(GraphWindow.NOW, back.pan(-1.0, now))
+        assertEquals(now - 7 * 86_400, GraphWindow.DAY.pan(50.0, now).startAt(now), 0.001)
+    }
+
+    @Test
+    fun pointsAndTicksFitEveryWindow() {
+        for ((seconds, bucket) in listOf(60 to 1L, 300 to 1L, 1200 to 5L, 14_400 to 60L, 28_800 to 120L, 86_400 to 300L)) {
+            assertEquals(bucket, GraphWindow(seconds.toDouble()).bucket)
+            assertTrue(ticks(1000.0, 1000.0 + seconds, 3600).size in 2..6)
+        }
+        // Every 6 hours in local time, an hour ahead of UTC: 01:00 local is 0.
+        assertEquals(listOf(18_000L, 39_600L, 61_200L, 82_800L), ticks(0.0, 86_400.0, 3600))
     }
 
     @Test
@@ -126,6 +191,25 @@ class HistoryTest {
         assertEquals("1 h", duration(3600.0))
         assertEquals("1 h 45 min", duration(6400.0))
         assertEquals("more than 8 hours", duration(90_000.0))
+        assertEquals("13 h 20 min", length(48_000.0))
+    }
+
+    @Test
+    fun daySummaryCoversTheWholeDay() {
+        val day = LocalDate.of(2026, 12, 24)
+        val levels = listOf(LevelSeconds(400, 3600), LevelSeconds(850, 7200), LevelSeconds(880, 3600))
+        val result = daySummary(DayLevels(day, levels), limitDb = 85)
+        assertEquals(14_400L, result.seconds)
+        assertEquals(40.0, result.lowestDb!!, 0.0)
+        assertEquals(88.0, result.highestDb!!, 0.0)
+        assertEquals(85.0, result.averageDb!!, 0.01) // the quiet hour counts in the average
+        assertEquals(10_800L, result.secondsAboveLimit)
+        assertEquals(0.5, result.dose, 0.0001)
+
+        val empty = daySummary(DayLevels(day, emptyList()), 85)
+        assertEquals(0L, empty.seconds)
+        assertNull(empty.averageDb)
+        assertEquals(0.0, empty.dose, 0.0)
     }
 
     @Test

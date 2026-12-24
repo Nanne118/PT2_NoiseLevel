@@ -57,7 +57,7 @@ Sub-screens are windows inside the app, so the app keeps focus and the mic keeps
 ### Phone
 | ID | Feature | Status |
 |----|---------|--------|
-| R36 | **Week view**: per day the range and average level, time above the limit and the safe amount used. The last 7 days come from `samples`, older days from `day_levels` (see [09](09-phase2-steps.md)) | **Next** (owner, 2026-12-19) |
+| R36 | **Week view**: per day the range and average level, time above the limit and the safe amount used. The last 7 days come from `samples`, older days from `day_levels` (see [09](09-phase2-steps.md)) | Last 7 days built 2026-12-24, not yet tried on the real phone. Older weeks: later |
 | R12 | Month / 6-month / year views (Apple Health style range bars) | Later |
 | R13 | **CSV export** of the last 7 days, from Settings (see [09](09-phase2-steps.md)) | Built 2026-12-24, not yet tried on the real phone. Daily summaries of older days: later |
 | R14 | Weekly exposure summary notification | Later |

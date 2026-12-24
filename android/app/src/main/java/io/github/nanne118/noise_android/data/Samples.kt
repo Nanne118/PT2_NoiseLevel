@@ -55,6 +55,17 @@ interface SampleDao {
     suspend fun since(source: String, from: Long): List<Sample>
 
     /**
+     * For the graph: seconds per bucket and level, counted here because a day has 86,400 rows. Levels
+     * are rounded to [step] (dB x 10), which keeps the result small.
+     */
+    @Query(
+        "SELECT timestamp / :bucket * :bucket AS time, (db_x10 + :step / 2) / :step * :step AS db_x10, " +
+            "COUNT(*) AS seconds FROM samples WHERE source = :source AND timestamp >= :from AND timestamp < :before " +
+            "GROUP BY 1, 2 ORDER BY 1"
+    )
+    suspend fun buckets(source: String, from: Long, before: Long, bucket: Long, step: Int): List<BucketLevel>
+
+    /**
      * Moves levels from before [before] into the daily summaries. One transaction, so that a level is
      * always in exactly one of the two. Returns how many were moved.
      */
@@ -88,9 +99,9 @@ interface SampleDao {
     // Counted per level, so that a whole day does not have to be read into memory.
     @Query(
         "SELECT db_x10, COUNT(*) AS seconds FROM samples " +
-            "WHERE source = :source AND timestamp >= :from AND db_x10 >= :minDbX10 GROUP BY db_x10"
+            "WHERE source = :source AND timestamp >= :from AND timestamp < :before AND db_x10 >= :minDbX10 GROUP BY db_x10"
     )
-    suspend fun secondsPerLevel(source: String, from: Long, minDbX10: Int): List<LevelSeconds>
+    suspend fun secondsPerLevel(source: String, from: Long, before: Long, minDbX10: Int): List<LevelSeconds>
 
     /** For the export: one row per second, from [from] up to but not including [to]. */
     @Query(

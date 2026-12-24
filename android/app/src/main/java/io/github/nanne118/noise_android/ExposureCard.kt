@@ -33,13 +33,16 @@ import io.github.nanne118.noise_android.data.DOSE_MIN_DB
 import io.github.nanne118.noise_android.data.Exposure
 import kotlin.math.roundToInt
 
+/** Safe time left. More than the 8 hours of a working day says nothing extra. */
+fun duration(seconds: Double): String =
+    if ((seconds / 60).roundToInt() >= 8 * 60) "more than 8 hours" else length(seconds)
+
 /** Rounded, because an estimate that counts down by the second looks more exact than it is. */
-fun duration(seconds: Double): String {
+fun length(seconds: Double): String {
     val minutes = (seconds / 60).roundToInt()
     return when {
         seconds < 60 -> "less than a minute"
         minutes < 60 -> "$minutes min"
-        minutes >= 8 * 60 -> "more than 8 hours"
         else -> (minutes / 5 * 5).let { "${it / 60} h" + if (it % 60 == 0) "" else " ${it % 60} min" }
     }
 }
