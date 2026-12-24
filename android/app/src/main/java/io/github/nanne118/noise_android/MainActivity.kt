@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MeterViewModel by viewModels()
@@ -45,6 +46,11 @@ class MainActivity : ComponentActivity() {
             val askNotifications = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestPermission()
             ) { MeasureService.start(this) }
+
+            // The user picks the place, so this needs no storage permission.
+            val chooseExportFile = rememberLauncherForActivityResult(
+                ActivityResultContracts.CreateDocument("text/csv")
+            ) { uri -> uri?.let(viewModel::exportCsv) }
 
             // Measure while the app is on screen. MeasureService takes care of the background.
             LifecycleStartEffect(allowed) {
@@ -80,14 +86,18 @@ class MainActivity : ComponentActivity() {
                                 val exposure by viewModel.exposure.collectAsStateWithLifecycle()
                                 GraphScreen(chart, exposure, state.limitDb, viewModel::setRange)
                             }
-                            Tab.SETTINGS -> SettingsScreen(
-                                state.limitDb, watch,
-                                onLimit = viewModel::setLimit,
-                                onOpenWatch = viewModel::openWatchApp,
-                                onAdjustWatch = viewModel::adjustWatch,
-                                onMatchWatch = { viewModel.matchWatchToPhone() },
-                                onResetWatch = viewModel::resetWatchCalibration,
-                            )
+                            Tab.SETTINGS -> {
+                                val export by viewModel.export.collectAsStateWithLifecycle()
+                                SettingsScreen(
+                                    state.limitDb, watch, export,
+                                    onLimit = viewModel::setLimit,
+                                    onOpenWatch = viewModel::openWatchApp,
+                                    onAdjustWatch = viewModel::adjustWatch,
+                                    onMatchWatch = { viewModel.matchWatchToPhone() },
+                                    onResetWatch = viewModel::resetWatchCalibration,
+                                    onExport = { chooseExportFile.launch("noise-${LocalDate.now()}.csv") },
+                                )
+                            }
                         }
                     }
                 } else {
