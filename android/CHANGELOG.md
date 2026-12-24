@@ -7,6 +7,7 @@ User-visible changes of the phone app. The watch app has its own [CHANGELOG.md](
 - The graph now has three buttons: *Now* (last 5 minutes), *Day* (last 24 hours) and *Week*. Pinch for 1, 5, 15 or 30 minutes, or 1, 2, 4 or 8 hours, for example the 4 hours of a concert, and drag to go back up to 7 days. Double-tap zooms in one step. Tap to read a moment; without a tap it shows the average of what you see.
 - *Week*: for each of the last 7 days the lowest, highest and average level, how long you were at or above your limit, how much of the safe amount you used, and how long the phone measured. Tap a day for its details, and tap those to open the day in the graph.
 - New alert: a notification when the average of the last 3 minutes reaches your limit, once per loud period. It works while Noise measures, also in the background. On by default; switch it off in Settings.
+- Settings: save the levels of the last 7 days, phone and watch, as a CSV file for a spreadsheet.
 
 ## 0.2.0 build 36 (2026-12-19)
 

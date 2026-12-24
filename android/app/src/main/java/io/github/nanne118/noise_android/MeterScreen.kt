@@ -192,9 +192,9 @@ private fun SwitchRow(text: String, on: Boolean, onChange: (Boolean) -> Unit) = 
 
 @Composable
 fun SettingsScreen(
-    limitDb: Int, alert: Boolean, watch: WatchView,
+    limitDb: Int, alert: Boolean, watch: WatchView, export: ExportState,
     onLimit: (Int) -> Unit, onAlert: (Boolean) -> Unit, onOpenWatch: () -> Unit,
-    onAdjustWatch: (Double) -> Unit, onMatchWatch: () -> Unit, onResetWatch: () -> Unit,
+    onAdjustWatch: (Double) -> Unit, onMatchWatch: () -> Unit, onResetWatch: () -> Unit, onExport: () -> Unit,
 ) = Page {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Limit", style = MaterialTheme.typography.titleLarge)
@@ -205,6 +205,7 @@ fun SettingsScreen(
     }
     SwitchRow("Alert after 3 loud minutes", alert, onAlert)
     CalibrationCard(watch, onOpenWatch, onAdjustWatch, onMatchWatch, onResetWatch)
+    ExportCard(export, onExport)
     var about by rememberSaveable { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).clickable { about = true }.padding(20.dp),
@@ -220,6 +221,19 @@ fun SettingsScreen(
         }
     }
     if (about) InfoDialog("About the measurements", ABOUT) { about = false }
+}
+
+@Composable
+private fun ExportCard(export: ExportState, onExport: () -> Unit) = Column(
+    Modifier.fillMaxWidth().background(Card, RoundedCornerShape(20.dp)).padding(20.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    Text("Export", style = MaterialTheme.typography.titleMedium)
+    Text(
+        export.message ?: "The levels of the last $KEEP_DAYS days, phone and watch, as a CSV file for a spreadsheet.",
+        color = Color.Gray, minLines = 2, style = MaterialTheme.typography.bodyMedium,
+    )
+    OutlinedButton(onExport, enabled = !export.busy) { Text(if (export.busy) "Saving..." else "Save as CSV") }
 }
 
 /**
