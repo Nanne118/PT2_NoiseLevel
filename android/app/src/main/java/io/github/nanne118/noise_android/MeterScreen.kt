@@ -57,8 +57,8 @@ import io.github.nanne118.noise_android.data.COMPARE_MAX_SPREAD_DB
 import io.github.nanne118.noise_android.data.COMPARE_MIN_DB
 import io.github.nanne118.noise_android.data.COMPARE_MIN_SECONDS
 import io.github.nanne118.noise_android.data.ChartData
-import io.github.nanne118.noise_android.data.ChartRange
 import io.github.nanne118.noise_android.data.Exposure
+import io.github.nanne118.noise_android.data.GraphWindow
 import io.github.nanne118.noise_android.data.KEEP_DAYS
 import kotlin.math.roundToInt
 
@@ -85,6 +85,8 @@ private val ABOUT = listOf(
         "by several dB. The watch reads deep sounds higher than the phone.",
     "When it measures" to "While Noise is open, or in the background if you switch that on. In a pocket or bag " +
         "the phone reads lower than what you hear.",
+    "Alert" to "A notification when the average of the last 3 minutes reaches your limit. The next one comes only " +
+        "after it has been 3 dB below the limit. Works while Noise measures. One very loud bang can also set it off.",
     "Privacy" to "Audio is never stored or sent. Noise keeps one level per second on this phone. " +
         "After $KEEP_DAYS days only a daily summary is left: how long each level lasted.",
 )
@@ -116,17 +118,22 @@ fun Tabs(selected: Tab, onSelect: (Tab) -> Unit, content: @Composable () -> Unit
 }
 
 @Composable
-fun GraphScreen(chart: ChartData, exposure: Exposure, limitDb: Int, onRange: (ChartRange) -> Unit) = BoxWithConstraints {
+fun GraphScreen(
+    chart: ChartData, window: GraphWindow, exposure: Exposure, limitDb: Int,
+    onView: (GraphView) -> Unit, control: WindowControl,
+) = BoxWithConstraints {
     // The graph fills what is left, so nothing scrolls. Only a low window, as in landscape, has to.
     val fits = maxHeight >= 480.dp
     Page(scroll = !fits) {
-        LevelChart(chart, limitDb, if (fits) Modifier.weight(1f) else Modifier.height(340.dp), onRange)
+        LevelChart(
+            chart, window, limitDb, if (fits) Modifier.weight(1f) else Modifier.height(340.dp), onView, control,
+        )
         ExposureCard(exposure, limitDb)
     }
 }
 
 @Composable
-private fun Page(scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) = Column(
+internal fun Page(scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) = Column(
     Modifier
         .fillMaxSize()
         .safeDrawingPadding()
@@ -171,19 +178,22 @@ fun MeterScreen(
         }
         OutlinedButton(onResetPeak) { Text("Reset peak") }
     }
-    Row(
-        Modifier.fillMaxWidth().toggleable(state.background, role = Role.Switch, onValueChange = onBackground),
-        Arrangement.SpaceBetween, Alignment.CenterVertically,
-    ) {
-        Text("Measure in background", style = MaterialTheme.typography.titleMedium)
-        Switch(state.background, onCheckedChange = null) // the whole row reacts to a tap
-    }
+    SwitchRow("Measure in background", state.background, onBackground)
+}
+
+@Composable
+private fun SwitchRow(text: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange),
+    Arrangement.SpaceBetween, Alignment.CenterVertically,
+) {
+    Text(text, style = MaterialTheme.typography.titleMedium)
+    Switch(on, onCheckedChange = null) // the whole row reacts to a tap
 }
 
 @Composable
 fun SettingsScreen(
-    limitDb: Int, watch: WatchView, export: ExportState,
-    onLimit: (Int) -> Unit, onOpenWatch: () -> Unit,
+    limitDb: Int, alert: Boolean, watch: WatchView, export: ExportState,
+    onLimit: (Int) -> Unit, onAlert: (Boolean) -> Unit, onOpenWatch: () -> Unit,
     onAdjustWatch: (Double) -> Unit, onMatchWatch: () -> Unit, onResetWatch: () -> Unit, onExport: () -> Unit,
 ) = Page {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -193,6 +203,7 @@ fun SettingsScreen(
             FilterChip(limitDb == db, { onLimit(db) }, { Text("$db dBA") })
         }
     }
+    SwitchRow("Alert after 3 loud minutes", alert, onAlert)
     CalibrationCard(watch, onOpenWatch, onAdjustWatch, onMatchWatch, onResetWatch)
     ExportCard(export, onExport)
     var about by rememberSaveable { mutableStateOf(false) }

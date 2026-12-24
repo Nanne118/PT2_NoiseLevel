@@ -1,35 +1,40 @@
 package io.github.nanne118.noise_android.data
 
+import androidx.room.ColumnInfo
 import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
-/** [seconds] shown; one point per [bucket] seconds, so that the longer lines stay readable. */
-enum class ChartRange(val label: String, val seconds: Long, val bucket: Long, val refreshMs: Long) {
-    MINUTE("1 min", 60, 1, 1_000),
-    MINUTES_5("5 min", 300, 1, 1_000),
-    MINUTES_10("10 min", 600, 2, 2_000),
-    MINUTES_20("20 min", 1_200, 5, 5_000),
-}
+/** The average level around [time], over [seconds] that were really measured. */
+data class Point(val time: Long, val db: Double, val seconds: Long = 1)
 
-data class Point(val time: Long, val db: Double)
-
+/** What was read for a graph: more than the window shows, so that dragging has something to show. */
 data class ChartData(
-    val range: ChartRange,
-    val from: Long,
+    /** When it was read. */
+    val now: Double,
+    val bucket: Long = 1,
     /** Per source, unbroken stretches of points: a line must not bridge time without data. */
     val phone: List<List<Point>> = emptyList(),
     val watch: List<List<Point>> = emptyList(),
 )
 
+/** How many seconds one level lasted within a bucket that starts at [time]. */
+data class BucketLevel(val time: Long, @ColumnInfo(name = "db_x10") val dbX10: Int, val seconds: Long)
+
 /**
- * Averages samples (sorted by time) per bucket. Decibels are logarithmic, so this averages the
- * sound energy: 60 dB and 80 dB together are 77 dB, not 70.
+ * One point per bucket, in its middle. Decibels are logarithmic, so this averages the sound energy:
+ * 60 dB and 80 dB together are 77 dB, not 70.
  */
-fun toBuckets(samples: List<Sample>, bucket: Long): List<Point> =
-    samples.groupBy { it.timestamp / bucket * bucket }.map { (time, group) ->
-        Point(time, energyAverage(group.map { LevelSeconds(it.dbX10, 1) })!!)
+fun toPoints(levels: List<BucketLevel>, bucket: Long): List<Point> =
+    levels.groupBy { it.time }.map { (time, group) ->
+        val seconds = group.map { LevelSeconds(it.dbX10, it.seconds) }
+        Point(time + bucket / 2, energyAverage(seconds)!!, seconds.sumOf { it.seconds })
     }
+
+/** The average level of all [points] together, or null without any. */
+fun average(points: List<Point>): Double? =
+    energyAverage(points.map { LevelSeconds((it.db * 10).roundToInt(), it.seconds) })
 
 /** The level of the average sound energy, or null without data. */
 fun energyAverage(levels: List<LevelSeconds>): Double? {
@@ -39,8 +44,8 @@ fun energyAverage(levels: List<LevelSeconds>): Double? {
 }
 
 /**
- * The level at [time], or null if there is none near it. A point carries the start time of its
- * bucket and the watch's levels arrive a second or two late, hence bucket + 3.
+ * The level at [time], or null if there is none near it. A point stands for the
+ * bucket around it and the watch's levels arrive a second or two late, hence bucket + 3.
  */
 fun levelAt(points: List<Point>, time: Long, bucket: Long): Double? =
     points.minByOrNull { abs(it.time - time) }?.takeIf { abs(it.time - time) <= bucket + 3 }?.db

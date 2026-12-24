@@ -47,6 +47,18 @@ class MainActivity : ComponentActivity() {
                 ActivityResultContracts.RequestPermission()
             ) { MeasureService.start(this) }
 
+            // The alert is a notification, so the switch is on only when it can be shown.
+            val notification = remember { LoudNotification(this) }
+            var mayAlert by remember { mutableStateOf(notification.isAllowed()) }
+            var couldExplain by remember { mutableStateOf(false) }
+            val askForAlert = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) {
+                mayAlert = notification.isAllowed()
+                // Android did not ask, because it was refused before. Only its settings can help then.
+                if (!mayAlert && !couldExplain && !canExplainNotifications()) openNotificationSettings()
+            }
+            
             // The user picks the place, so this needs no storage permission.
             val chooseExportFile = rememberLauncherForActivityResult(
                 ActivityResultContracts.CreateDocument("text/csv")
@@ -55,13 +67,20 @@ class MainActivity : ComponentActivity() {
             // Measure while the app is on screen. MeasureService takes care of the background.
             LifecycleStartEffect(allowed) {
                 allowed = micAllowed() // may have changed in the system settings
+                mayAlert = notification.isAllowed()
                 if (allowed) viewModel.setVisible(true)
                 onStopOrDispose { viewModel.setVisible(false) }
             }
 
             val state by viewModel.state.collectAsStateWithLifecycle()
             val watch by viewModel.watch.collectAsStateWithLifecycle()
+            val alert by viewModel.alert.collectAsStateWithLifecycle()
             var tab by rememberSaveable { mutableStateOf(Tab.METER) }
+            var week by rememberSaveable { mutableStateOf(false) }
+            val onView = { view: GraphView ->
+                view.window?.let(viewModel::setWindow)
+                week = view == GraphView.WEEK
+            }
             NoiseTheme {
                 if (allowed) {
                     BackHandler(tab != Tab.METER) { tab = Tab.METER }
@@ -80,17 +99,33 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                             )
-                            Tab.GRAPH -> {
+                            Tab.GRAPH -> if (week) {
+                                val days by viewModel.week.collectAsStateWithLifecycle()
+                                WeekScreen(days, state.limitDb, onView) { day ->
+                                    viewModel.showDay(day)
+                                    week = false
+                                }
+                            } else {
                                 // Collected only here, so the database is not read for a hidden graph.
                                 val chart by viewModel.chart.collectAsStateWithLifecycle()
                                 val exposure by viewModel.exposure.collectAsStateWithLifecycle()
-                                GraphScreen(chart, exposure, state.limitDb, viewModel::setRange)
+                                val window by viewModel.window.collectAsStateWithLifecycle()
+                                GraphScreen(
+                                    chart, window, exposure, state.limitDb, onView, viewModel.windowControl,
+                                )
                             }
                             Tab.SETTINGS -> {
                                 val export by viewModel.export.collectAsStateWithLifecycle()
                                 SettingsScreen(
-                                    state.limitDb, watch, export,
+                                    state.limitDb, alert && mayAlert, watch, export,
                                     onLimit = viewModel::setLimit,
+                                    onAlert = { on ->
+                                        viewModel.setAlert(on)
+                                        if (on && !mayAlert) {
+                                            couldExplain = canExplainNotifications()
+                                            askForAlert.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                    },
                                     onOpenWatch = viewModel::openWatchApp,
                                     onAdjustWatch = viewModel::adjustWatch,
                                     onMatchWatch = { viewModel.matchWatchToPhone() },
@@ -116,6 +151,13 @@ class MainActivity : ComponentActivity() {
 
     private fun mayNotify() = Build.VERSION.SDK_INT < 33 ||
         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    private fun canExplainNotifications() =
+        shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+
+    private fun openNotificationSettings() = startActivity(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+    )
 
     private fun openAppSettings() = startActivity(
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
