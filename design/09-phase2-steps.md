@@ -46,6 +46,12 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 - The user's limit sets "time above your limit" (with its average level), not the dose: a high limit must not hide exposure.
 - Time left = the unused part of the dose at the average level of the last minute. Rounded, and not shown below 80 dBA.
 
+## CSV export design (R13, 2026-12-24)
+- A button in Settings. Android's file picker asks where to save, so no storage permission is needed. The levels leave the app only this way, and the chosen place can be a cloud folder.
+- Columns: `unix_time,local_time,phone_dba,watch_db`. One row per second in which at least one of the two measured, with an empty cell for the other. Seven full days are 604,800 rows, which fits in one Excel sheet; a row per source would not.
+- Always comma-separated with a decimal point. Excel with Dutch settings has to import it (Data > From Text/CSV) instead of opening it with a double-click.
+- Read from the database in parts of 6 hours. A file that could not be finished is deleted, if the storage app allows it.
+
 ## Step 7 design (2026-12-18)
 - Goal for now: prove that data goes both ways. The calibration method itself stays simple.
 - The watch reports its offset when its app opens and after every calibration message. The phone shows only that report. An AppMessage "success" means delivered, not applied.

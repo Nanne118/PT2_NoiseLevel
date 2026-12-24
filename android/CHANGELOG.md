@@ -4,6 +4,8 @@ User-visible changes of the phone app. The watch app has its own [CHANGELOG.md](
 
 ## Unreleased
 
+- Settings: save the levels of the last 7 days, phone and watch, as a CSV file for a spreadsheet.
+
 ## 0.2.0 build 36 (2026-12-19)
 
 - First version: shows the sound level around you in dBA, with a level bar, peak, and an OK / Loud card against a limit of 80 or 85 dBA.
