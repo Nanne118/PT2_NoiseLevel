@@ -5,8 +5,10 @@ import io.github.nanne118.noise_android.data.LevelSeconds
 import io.github.nanne118.noise_android.data.PHONE
 import io.github.nanne118.noise_android.data.Point
 import io.github.nanne118.noise_android.data.Sample
+import io.github.nanne118.noise_android.data.SecondLevels
 import io.github.nanne118.noise_android.data.WATCH
 import io.github.nanne118.noise_android.data.compare
+import io.github.nanne118.noise_android.data.csvLine
 import io.github.nanne118.noise_android.data.exposure
 import io.github.nanne118.noise_android.data.levelAt
 import io.github.nanne118.noise_android.data.safeSeconds
@@ -18,6 +20,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.ZoneId
+import java.util.Locale
 
 // PebbleKit classes need Java 21 to load, so tests here (JDK 17) stay away from its message types.
 class HistoryTest {
@@ -122,6 +126,21 @@ class HistoryTest {
         assertEquals("1 h", duration(3600.0))
         assertEquals("1 h 45 min", duration(6400.0))
         assertEquals("more than 8 hours", duration(90_000.0))
+    }
+
+    @Test
+    fun csvHasADecimalPointAndEmptyCells() {
+        val before = Locale.getDefault()
+        Locale.setDefault(Locale.forLanguageTag("nl-NL"))
+        try {
+            val zone = ZoneId.of("Europe/Amsterdam")
+            assertEquals(
+                "1766581385,2025-12-24 14:03:05,72.5,-1.5\n", csvLine(SecondLevels(1766581385, 725, -15), zone),
+            )
+            assertEquals("1766581385,2025-12-24 14:03:05,,60.0\n", csvLine(SecondLevels(1766581385, null, 600), zone))
+        } finally {
+            Locale.setDefault(before)
+        }
     }
 
     @Test

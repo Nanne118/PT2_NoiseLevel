@@ -1,6 +1,9 @@
 package io.github.nanne118.noise_android
 
 import android.app.Application
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.nanne118.noise_android.data.COMPARE_WINDOW_SECONDS
@@ -14,11 +17,14 @@ import io.github.nanne118.noise_android.data.compare
 import io.github.nanne118.noise_android.data.exposureToday
 import io.github.nanne118.noise_android.data.splitAtGaps
 import io.github.nanne118.noise_android.data.toBuckets
+import io.github.nanne118.noise_android.data.writeCsv
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -26,6 +32,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 data class WatchView(
@@ -41,11 +48,14 @@ data class WatchView(
     val comparison: Comparison = Comparison(),
 )
 
+data class ExportState(val busy: Boolean = false, val message: String? = null)
+
 class MeterViewModel(app: Application) : AndroidViewModel(app) {
     private val samples = getApplication<NoiseApp>().samples
     private val settings = getApplication<NoiseApp>().settings
     private val link = getApplication<NoiseApp>().watchLink
     private val meter = getApplication<NoiseApp>().meter
+    private val resolver = app.contentResolver
     val state = meter.state
 
     private data class Request(val busy: Boolean = false, val message: String? = null)
@@ -76,6 +86,9 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
         samples.exposureToday(limit)
     }.flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), Exposure())
+
+    private val _export = MutableStateFlow(ExportState())
+    val export = _export.asStateFlow()
 
     init {
         // This app may have started after Noise on the watch, and missed what it said then.
@@ -135,6 +148,33 @@ class MeterViewModel(app: Application) : AndroidViewModel(app) {
         request.value = result
         delay(5_000)
         request.compareAndSet(result, Request())
+    }
+
+    /** Writes the stored levels to [uri], a new file that the user just chose a place for. */
+    fun exportCsv(uri: Uri) {
+        if (_export.value.busy) return
+        _export.value = ExportState(busy = true)
+        viewModelScope.launch {
+            val message = withContext(Dispatchers.IO) {
+                try {
+                    val out = checkNotNull(resolver.openOutputStream(uri, "wt")) { "no output stream" }
+                    val seconds = out.bufferedWriter().use { samples.writeCsv(it, now()) }
+                    if (seconds == 0) deleteFile(uri)
+                    if (seconds == 0) "Nothing to export yet." else "Saved: %,d seconds of levels.".format(seconds)
+                } catch (e: Exception) {
+                    deleteFile(uri) // half a file would look like a complete one
+                    if (e is CancellationException) throw e
+                    Log.w("MeterViewModel", "export failed", e)
+                    "Could not save the file. Try another place."
+                }
+            }
+            _export.value = ExportState(message = message)
+        }
+    }
+
+    private fun deleteFile(uri: Uri) {
+        // Not every storage app can delete.
+        runCatching { DocumentsContract.deleteDocument(resolver, uri) }
     }
 
     private suspend fun compareSince(from: Long) = compare(samples.since(PHONE, from), samples.since(WATCH, from))

@@ -91,6 +91,18 @@ interface SampleDao {
             "WHERE source = :source AND timestamp >= :from AND db_x10 >= :minDbX10 GROUP BY db_x10"
     )
     suspend fun secondsPerLevel(source: String, from: Long, minDbX10: Int): List<LevelSeconds>
+
+    /** For the export: one row per second, from [from] up to but not including [to]. */
+    @Query(
+        """
+        SELECT timestamp,
+            MAX(CASE WHEN source = '$PHONE' THEN db_x10 END) AS phone,
+            MAX(CASE WHEN source = '$WATCH' THEN db_x10 END) AS watch
+        FROM samples WHERE source IN ('$PHONE', '$WATCH') AND timestamp >= :from AND timestamp < :to
+        GROUP BY timestamp ORDER BY timestamp
+        """
+    )
+    suspend fun secondLevels(from: Long, to: Long): List<SecondLevels>
 }
 
 /** Adds the daily summaries; the levels themselves stay as they are. */
