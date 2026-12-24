@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MeterViewModel by viewModels()
@@ -57,6 +58,11 @@ class MainActivity : ComponentActivity() {
                 // Android did not ask, because it was refused before. Only its settings can help then.
                 if (!mayAlert && !couldExplain && !canExplainNotifications()) openNotificationSettings()
             }
+            
+            // The user picks the place, so this needs no storage permission.
+            val chooseExportFile = rememberLauncherForActivityResult(
+                ActivityResultContracts.CreateDocument("text/csv")
+            ) { uri -> uri?.let(viewModel::exportCsv) }
 
             // Measure while the app is on screen. MeasureService takes care of the background.
             LifecycleStartEffect(allowed) {
@@ -108,21 +114,25 @@ class MainActivity : ComponentActivity() {
                                     chart, window, exposure, state.limitDb, onView, viewModel.windowControl,
                                 )
                             }
-                            Tab.SETTINGS -> SettingsScreen(
-                                state.limitDb, alert && mayAlert, watch,
-                                onLimit = viewModel::setLimit,
-                                onAlert = { on ->
-                                    viewModel.setAlert(on)
-                                    if (on && !mayAlert) {
-                                        couldExplain = canExplainNotifications()
-                                        askForAlert.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                },
-                                onOpenWatch = viewModel::openWatchApp,
-                                onAdjustWatch = viewModel::adjustWatch,
-                                onMatchWatch = { viewModel.matchWatchToPhone() },
-                                onResetWatch = viewModel::resetWatchCalibration,
-                            )
+                            Tab.SETTINGS -> {
+                                val export by viewModel.export.collectAsStateWithLifecycle()
+                                SettingsScreen(
+                                    state.limitDb, alert && mayAlert, watch, export,
+                                    onLimit = viewModel::setLimit,
+                                    onAlert = { on ->
+                                        viewModel.setAlert(on)
+                                        if (on && !mayAlert) {
+                                            couldExplain = canExplainNotifications()
+                                            askForAlert.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                    },
+                                    onOpenWatch = viewModel::openWatchApp,
+                                    onAdjustWatch = viewModel::adjustWatch,
+                                    onMatchWatch = { viewModel.matchWatchToPhone() },
+                                    onResetWatch = viewModel::resetWatchCalibration,
+                                    onExport = { chooseExportFile.launch("noise-${LocalDate.now()}.csv") },
+                                )
+                            }
                         }
                     }
                 } else {

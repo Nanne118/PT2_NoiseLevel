@@ -70,6 +70,12 @@ Started 2026-12-16. The full Phase 2 scope is in [06](06-android-app-outline.md)
 - Half a window extra is read on both sides, so dragging shows data at once. While the fingers move, it keeps reading for the newest window. The dB axis glides too.
 - One finger now drags, so reading a moment is a tap instead of a drag. Without a tap, windows over 20 minutes and in the past show the average of the visible part.
 
+## CSV export design (R13, 2026-12-24)
+- A button in Settings. Android's file picker asks where to save, so no storage permission is needed. The levels leave the app only this way, and the chosen place can be a cloud folder.
+- Columns: `unix_time,local_time,phone_dba,watch_db`. One row per second in which at least one of the two measured, with an empty cell for the other. Seven full days are 604,800 rows, which fits in one Excel sheet; a row per source would not.
+- Always comma-separated with a decimal point. Excel with Dutch settings has to import it (Data > From Text/CSV) instead of opening it with a double-click.
+- Read from the database in parts of 6 hours. A file that could not be finished is deleted, if the storage app allows it.
+
 ## Step 7 design (2026-12-18)
 - Goal for now: prove that data goes both ways. The calibration method itself stays simple.
 - The watch reports its offset when its app opens and after every calibration message. The phone shows only that report. An AppMessage "success" means delivered, not applied.
