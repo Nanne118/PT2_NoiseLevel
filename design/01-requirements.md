@@ -54,4 +54,4 @@ Calibration flow, nightly rollup, README, screenshots. See 06.
 - Honesty: watch levels are relative until calibrated. They are not A-weighted and not suitable for compliance use.
 
 ## 5. Out of scope
-Watchface or complication, background measurement on the watch (the API does not allow it), iOS, cloud sync, octave-band analysis.
+Watchface or complication, background measurement on the watch (the API does not allow it; for short samples see [10](10-watch-background.md)), iOS, cloud sync, octave-band analysis.

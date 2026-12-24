@@ -53,13 +53,14 @@ Sub-screens are windows inside the app, so the app keeps focus and the mic keeps
 | R22 | Support for Pebble 2 Duo (`flint`, B/W) and Round 2 (`gabbro`, round) | Later |
 | R32 | **Approximate A-weighting on the watch**: cheap integer high-pass (low-frequency cut), deliberately conservative (removes less than true A-weighting, so it reads high rather than low) | **P1**: 150 Hz 2nd-order high-pass done 2026-12-11 (04 §3.0). A closer A-weighting later, if needed |
 | R33 | **Covered-watch handling** (under a sleeve): action-menu toggle "Under sleeve" adding a fixed positive correction; later maybe auto-detect from high-frequency loss. See §4 | Later |
+| R37 | **Periodic samples on the watch**: the watch opens Noise by itself every few minutes, measures about 10 s and closes. Continuous measuring in the background is blocked by the firmware. Visible to the user, off by default. See [10](10-watch-background.md) | Later (study done 2026-12-25; needs a trial on the real watch) |
 
 ### Phone
 | ID | Feature | Status |
 |----|---------|--------|
 | R36 | **Week view**: per day the range and average level, time above the limit and the safe amount used. The last 7 days come from `samples`, older days from `day_levels` (see [09](09-phase2-steps.md)) | Last 7 days built 2026-12-24, not yet tried on the real phone. Older weeks: later |
 | R12 | Month / 6-month / year views (Apple Health style range bars) | Later |
-| R13 | **CSV export** of the last 7 days, from Settings (see [09](09-phase2-steps.md)) | Built 2026-12-24, not yet tried on the real phone. Daily summaries of older days: later |
+| R13 | **CSV export** of the last 7 days, from Settings (see [09](09-phase2-steps.md)) | Built 2026-12-24, works on the real phone (owner, 2026-12-24). Daily summaries of older days: later |
 | R14 | Weekly exposure summary notification | Later |
 | R23 | **Timeline pin** on the watch with the daily exposure summary (PebbleKit 2 supports timeline pins) | Later |
 | R24 | Start the watch app from the phone when phone measuring starts (`startAppOnTheWatch`) | Later |
