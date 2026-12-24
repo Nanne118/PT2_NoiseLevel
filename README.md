@@ -1,6 +1,14 @@
 # PT2_NoiseLevel
 Noise Level app for the PT2 watch and Android phone, inspired by Apple watch Noise app
 
+![Noise on the watch and the phone, both showing 88 dB as Loud, next to the phone's 5-minute graph and week view](docs/images/overview.png)
+
+| Live level | Last 5 minutes | Info |
+| :---: | :---: | :---: |
+| <img src="docs/images/watch-ok.png" width="200" alt="Watch: 55 dB, OK, below the limit of 80 dB"> | <img src="docs/images/watch-graph.png" width="200" alt="Watch: graph of the last 5 minutes with the limit as a dashed line"> | <img src="docs/images/watch-info.png" width="200" alt="Watch: version and typical sound levels"> |
+
+*Screenshots from emulators, with made-up sound levels.*
+
 ## Repo layout
 - `watch/`: Pebble C watchapp `noise_pt2` (platform `emery`, Pebble Time 2). Phase 1.
 - `android/`: Kotlin + Compose companion app `noise_android` (in progress: live meter, watch levels, graph, basic watch calibration).
