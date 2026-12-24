@@ -233,7 +233,7 @@ Large number, UP/DOWN ±1 dB (range 30–130), SELECT saves, BACK cancels. Savin
 ## 8. Known limits
 - The DataLogging spool is about 640 KB shared. At 21.6 KB per hour of measuring, it holds a long session, but if the phone stays away for many hours of measuring, our oldest data is overwritten (firmware behaviour).
 - Levels are relative until calibrated against a reference meter. The mic frequency response is unknown. Values are Z-weighted.
-- Measuring happens only while the app is open in the foreground (API limit). There is no background monitoring like Apple's.
+- Measuring happens only while the app is open in the foreground (API limit). There is no background monitoring like Apple's. Short periodic samples may be possible: see [10](10-watch-background.md).
 - The emulator mic input level does not tell us anything about the real mic sensitivity.
 
 ## 9. package.json essentials (design, not code)
